@@ -2,6 +2,8 @@
 asyncio_mode = "auto"
 testpaths = ["custom_components/rain_radar/tests"]
 pythonpath = ["."]
+# Let Home Assistant install its httpx alias before respx is imported.
+addopts = "-p no:respx"
 
 [tool.ruff]
 target-version = "py314"

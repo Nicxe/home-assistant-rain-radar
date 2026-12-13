@@ -2,7 +2,15 @@
 
 Rain Radar is developed as one repository containing both the Home Assistant integration and the bundled Lovelace card.
 
-Local validation:
+Use Python 3.14.2 or later in the 3.14 series. Create a fresh virtual environment for the official Home Assistant test plugin. The test suite checks that the patched JSON backend is active before collecting tests.
+
+```bash
+python3.14 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements_test.txt ruff==0.14.11
+```
+
+Run local validation from the repository root.
 
 ```bash
 ./scripts/run_ruff.sh
