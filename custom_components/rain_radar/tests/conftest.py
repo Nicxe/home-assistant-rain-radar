@@ -6,8 +6,10 @@ import json
 from pathlib import Path
 from typing import Any
 
+import meteorjson
+import orjson
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.rain_radar.const import (
     CONF_CONTACT,
@@ -28,11 +30,22 @@ from custom_components.rain_radar.const import (
     DOMAIN,
 )
 
+if orjson is not meteorjson:
+    raise pytest.UsageError(
+        "Unsafe JSON backend. Rebuild the test environment from requirements_test.txt."
+    )
+
 
 @pytest.fixture(autouse=True)
 def _enable_custom_integrations(enable_custom_integrations) -> None:
     """Enable custom integrations."""
     return
+
+
+@pytest.fixture
+def hass_config_dir(hass_tmp_config_dir: str) -> str:
+    """Keep bundled card files copied during setup in each test's temporary directory."""
+    return hass_tmp_config_dir
 
 
 def load_fixture(filename: str) -> dict[str, Any] | list[Any]:
