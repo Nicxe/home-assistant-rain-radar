@@ -168,8 +168,9 @@ class RegnradarProvider:
 
         area_payload = payload.get(area)
         if not isinstance(area_payload, dict):
-            self._radar_coverage_status = CoverageStatus.OUTSIDE_COVERAGE
-            return _empty_frame_set(area, CoverageStatus.OUTSIDE_COVERAGE)
+            self.radar_error_reason = "missing_region"
+            self._radar_coverage_status = CoverageStatus.UNKNOWN
+            return _empty_frame_set(area, CoverageStatus.UNKNOWN)
 
         self.radar_last_success = cache.fetched_at
         frames = _parse_radar_frames(area, area_payload)
@@ -228,10 +229,8 @@ def _parse_radar_frames(area: str, payload: dict[str, Any]) -> list[RadarFrame]:
         url = _normalize_image_url(item.get("image_url"))
         if url is None:
             continue
-        frame_time = (
-            _parse_datetime(item.get("time_utc"))
-            or _parse_datetime(item.get("time_js"))
-            or _parse_datetime(item.get("created_at"))
+        frame_time = _parse_datetime(item.get("time_utc")) or _parse_datetime(
+            item.get("time_js")
         )
         frame_type = str(item.get("type") or "obs")
         frame_id = _frame_id_for(area, frame_type, frame_time, url)
@@ -259,7 +258,7 @@ def _latest_observed_frame_time(frames: list[RadarFrame]) -> datetime | None:
             frame.time
             for frame in frames
             if frame.time is not None
-            and frame.frame_type.lower() not in {"fcst", "forecast"}
+            and frame.frame_type.lower() in {"obs", "observed", "observation"}
         ),
         default=None,
     )

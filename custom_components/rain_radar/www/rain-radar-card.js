@@ -1,9 +1,9 @@
 const CARD_TYPE = "rain-radar-card";
 const EDITOR_TYPE = "rain-radar-card-editor";
 
-const LEAFLET_CSS_HREF = "/local/rain_radar/vendor/leaflet/leaflet.css";
-const LEAFLET_ESM_URL = "/local/rain_radar/vendor/leaflet/leaflet-src.esm.js";
-const LEAFLET_JS_SRC = "/local/rain_radar/vendor/leaflet/leaflet.js";
+const LEAFLET_CSS_HREF = "/local/rain_radar/vendor/leaflet/leaflet.css?v=1.9.4";
+const LEAFLET_ESM_URL = "/local/rain_radar/vendor/leaflet/leaflet-src.esm.js?v=1.9.4";
+const LEAFLET_JS_SRC = "/local/rain_radar/vendor/leaflet/leaflet.js?v=1.9.4";
 const DEFAULT_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const DEFAULT_TILE_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
@@ -130,6 +130,7 @@ function localTime(value, locale = {}, includeDate = false) {
   return new Intl.DateTimeFormat(locale.time_format === "system" ? undefined : locale.language, {
     ...(includeDate ? { month: "short", day: "numeric" } : {}),
     ...(hour12 === undefined ? {} : { hour12 }),
+    ...(locale.timeZone ? { timeZone: locale.timeZone } : {}),
     hour: "2-digit",
     minute: "2-digit",
   }).format(date);
@@ -246,7 +247,9 @@ function rainSoonStatus(main) {
   };
 }
 
-function locationNameFromEntity(main) {
+function locationNameFromEntity(main, hass) {
+  const device = hass?.devices?.[hass?.entities?.[main?.entity_id]?.device_id];
+  if (device?.name_by_user || device?.name) return device.name_by_user || device.name;
   const name = String(main?.attributes?.friendly_name || "").trim();
   if (!name) return "";
   return name.replace(/\s+rain\s+soon$/i, "").trim();
@@ -272,20 +275,28 @@ function entryIdForEntity(hass, entityId) {
   return Array.isArray(entries) && entries.length === 1 ? entries[0] : null;
 }
 
+// One index per immutable HA states snapshot, shared across cards and frame steps.
+const entityIndexes = new WeakMap();
 function findEntity(hass, entryId, entityKey, legacySuffix) {
-  const states = Object.values(hass?.states || {});
-  const entryEntities = states.filter((entity) =>
-    entity.attributes?.rain_radar_entry_id === entryId
-  );
-  return (
-    entryEntities.find((entity) => entity.attributes?.rain_radar_entity_key === entityKey) ||
-    states.find((entity) =>
-      hass.entities?.[entity.entity_id]?.platform === "rain_radar" &&
-      hass.entities[entity.entity_id].translation_key === entityKey &&
-      entryIdForEntity(hass, entity.entity_id) === entryId
-    ) ||
-    entryEntities.find((entity) => entity.entity_id.endsWith(legacySuffix))
-  );
+  const states = hass?.states;
+  if (!states) return null;
+  let cached = entityIndexes.get(states);
+  if (!cached || cached.registry !== hass.entities || cached.devices !== hass.devices) {
+    const entries = new Map();
+    for (const entity of Object.values(states)) {
+      const id = entity.attributes?.rain_radar_entry_id ||
+        (hass.entities?.[entity.entity_id]?.platform === "rain_radar" ? entryIdForEntity(hass, entity.entity_id) : null);
+      if (!id) continue;
+      if (!entries.has(id)) entries.set(id, []);
+      entries.get(id).push(entity);
+    }
+    cached = {registry: hass.entities, devices: hass.devices, entries};
+    entityIndexes.set(states, cached);
+  }
+  const entities = cached.entries.get(entryId) || [];
+  return entities.find(entity => entity.attributes?.rain_radar_entity_key === entityKey) ||
+    entities.find(entity => hass.entities?.[entity.entity_id]?.translation_key === entityKey) ||
+    entities.find(entity => entity.entity_id.endsWith(legacySuffix));
 }
 
 function dispatchConfigChanged(element, config) {
@@ -367,7 +378,11 @@ function radarFrameType(frame) {
 }
 
 function isObservedRadarFrame(frame) {
-  return !["fcst", "forecast"].includes(radarFrameType(frame));
+  return ["obs", "observed", "observation", "image"].includes(radarFrameType(frame));
+}
+
+function frameTypeKey(frame) {
+  return !frame ? "waiting" : frame.kind === "forecast" ? "radar_forecast" : frame.kind === "observed" ? "observation" : "unknown";
 }
 
 function forecastSamples(precipitation, minutes) {
@@ -447,7 +462,7 @@ function buildTimelineFrames(frames) {
     ? frames
         .filter((frame) => frame?.image_url)
         .map((frame) => ({
-          kind: isObservedRadarFrame(frame) ? "observed" : "forecast",
+          kind: isObservedRadarFrame(frame) ? "observed" : ["fcst", "forecast"].includes(radarFrameType(frame)) ? "forecast" : "unknown",
           frame,
           frameType: radarFrameType(frame),
           imageUrl: frame.image_url,
@@ -662,11 +677,12 @@ class RainRadarCard extends HTMLElement {
     this._expanded = false;
   }
 
-  static getStubConfig() {
+  static getStubConfig(hass) {
+    const candidates = Object.values(hass?.states || {}).filter(entity =>
+      entity.attributes?.rain_radar_entity_key === "rain_soon");
     return {
       type: `custom:${CARD_TYPE}`,
-      entity: "binary_sensor.home_rain_soon",
-      title: "Risk för regn",
+      entity: candidates.length === 1 ? candidates[0].entity_id : "",
       show_icon: true,
       show_map: true,
       show_timeline: true,
@@ -691,6 +707,14 @@ class RainRadarCard extends HTMLElement {
       throw new Error("Please define a Rain Radar entity.");
     }
     this._config = this._normalizeConfig(config);
+    if (!this._usesFrames()) {
+      this._requestGeneration += 1;
+      this._frameRequest = null;
+      window.clearTimeout(this._refreshTimer);
+      this._refreshTimer = null;
+      this._stop();
+    }
+    this._renderInputs = null;
     this._expanded = false;
     this._layoutRendered = false;
     this._destroyMap();
@@ -709,12 +733,34 @@ class RainRadarCard extends HTMLElement {
       this._destroyMap();
     }
     this._refreshFrames(reconnected);
-    this._ensureLayout();
-    this._update();
+    const context = this._context();
+    const inputs = [context.selected, context.main, context.precipitation, context.arrival,
+      context.risk, context.provider, context.radarTime, context.coverage, hass.entities, hass.devices,
+      this._online, JSON.stringify(this._locale())];
+    const changed = !this._renderInputs || inputs.some((value, index) => value !== this._renderInputs[index]);
+    this._renderInputs = inputs;
+    if (changed || !this._layoutRendered) {
+      this._ensureLayout();
+      this._update();
+    }
   }
 
   connectedCallback() {
     this._disconnected = false;
+    this._visibilityListener = () => this._setVisibility(globalThis.document?.hidden === true || this._outsideViewport === true);
+    globalThis.document?.addEventListener?.("visibilitychange", this._visibilityListener);
+    if (globalThis.IntersectionObserver) {
+      this._visibilityObserver = new IntersectionObserver(entries => {
+        this._outsideViewport = !entries[0]?.isIntersecting;
+        this._visibilityListener();
+      });
+      this._visibilityObserver.observe(this);
+    }
+    this._visibilityListener();
+    window.clearInterval(this._clockTimer);
+    this._clockTimer = window.setInterval(() => {
+      if (!this._hidden && !this._disconnected) this._update();
+    }, 60000);
     this._refreshFrames(true);
     this._ensureLayout();
     this._update();
@@ -722,6 +768,12 @@ class RainRadarCard extends HTMLElement {
 
   disconnectedCallback() {
     this._disconnected = true;
+    globalThis.document?.removeEventListener?.("visibilitychange", this._visibilityListener);
+    this._visibilityObserver?.disconnect();
+    this._visibilityObserver = null;
+    this._resumePlayback = false;
+    window.clearInterval(this._clockTimer);
+    this._clockTimer = null;
     this._requestGeneration += 1;
     this._frameRequest = null;
     window.clearTimeout(this._refreshTimer);
@@ -735,7 +787,7 @@ class RainRadarCard extends HTMLElement {
     const selected = this._hass.states[this._config?.entity];
     const attrs = radar?.attributes || selected?.attributes || {};
     return JSON.stringify([radar?.state, attrs.radar_latest_time, attrs.radar_updated_at,
-      attrs.radar_status]);
+      attrs.radar_status?.status, attrs.radar_status?.reason]);
   }
 
   _refreshFrames(force = false) {
@@ -769,7 +821,11 @@ class RainRadarCard extends HTMLElement {
       this._stop();
       this._destroyMap();
     }
-    if (this._disconnected || !this._hass?.callApi || this._online === false) return;
+    if (this._disconnected || !this._hass?.callApi || this._online === false || !this._usesFrames() || this._hidden) return;
+    if (Date.now() < this._retryAt) {
+      this._scheduleFrameRefresh(this._retryAt - Date.now());
+      return;
+    }
     const version = this._radarVersion(entryId);
     if (!this._frameRequest && Date.now() >= this._retryAt &&
         (force || version !== this._loadedRadarVersion || Date.now() >= this._linksExpireAt)) {
@@ -777,9 +833,30 @@ class RainRadarCard extends HTMLElement {
     }
   }
 
+  _usesFrames() {
+    return this._config?.show_map !== false || this._config?.show_timeline !== false;
+  }
+
+  _setVisibility(hidden) {
+    if (this._hidden === hidden) return;
+    this._hidden = hidden;
+    if (hidden) {
+      this._resumePlayback = this._playing;
+      this._stop();
+      window.clearTimeout(this._refreshTimer);
+      this._refreshTimer = null;
+      this._requestGeneration += 1;
+      this._frameRequest = null;
+    } else {
+      this._refreshFrames();
+      if (this._resumePlayback) this._start();
+      this._resumePlayback = false;
+    }
+  }
+
   _scheduleFrameRefresh(delay) {
     window.clearTimeout(this._refreshTimer);
-    if (this._disconnected) return;
+    if (this._disconnected || this._hidden || !this._usesFrames()) return;
     this._refreshTimer = window.setTimeout(() => this._refreshFrames(true), Math.max(1000, delay));
   }
 
@@ -859,7 +936,7 @@ class RainRadarCard extends HTMLElement {
   }
 
   _preloadFrames() {
-    if (typeof Image === "undefined") return;
+    if (typeof Image === "undefined" || !this._isMapVisible() || this._hidden) return;
     this._frames.slice(-4).forEach((frame) => {
       if (!frame?.image_url) return;
       const image = new Image();
@@ -884,7 +961,7 @@ class RainRadarCard extends HTMLElement {
   }
 
   _start() {
-    if (this._context().timelineFrames.length <= 1 || this._playing) return;
+    if (!this._usesFrames() || this._hidden || this._context().timelineFrames.length <= 1 || this._playing) return;
     this._playing = true;
     if (this._isMapVisible()) {
       this._preloadUpcomingOverlays(this._context());
@@ -956,8 +1033,12 @@ class RainRadarCard extends HTMLElement {
     );
     const threshold = Number(precipitation?.attributes?.rain_threshold ?? 0.1);
     const arrivalState = stateText(arrival, null);
+    const arrivalAnchor = parseTime(arrival?.attributes?.arrival_time) ||
+      (minuteValue(arrivalState) !== null && parseTime(arrival?.last_updated)
+        ? new Date(parseTime(arrival.last_updated).getTime() + minuteValue(arrivalState) * 60000) : null);
     const arrivalMinutes = arrival
-      ? minuteValue(arrivalState)
+      ? (minuteValue(arrivalState) === null ? null : arrivalAnchor
+        ? Math.max(0, Math.round((arrivalAnchor.getTime() - Date.now()) / 60000)) : minuteValue(arrivalState))
       : arrivalMinutesFromForecastSamples(precipitation, threshold);
     const forecastData = this._config?.show_forecast
       ? forecastSamples(precipitation, forecastWindow)
@@ -975,6 +1056,7 @@ class RainRadarCard extends HTMLElement {
       precipitation,
       arrival,
       arrivalMinutes,
+      arrivalAnchor,
       risk,
       provider,
       radarTime,
@@ -1476,7 +1558,10 @@ class RainRadarCard extends HTMLElement {
         .source-status { display: grid; gap: 4px; margin: 10px 0; font-size: 0.82rem; color: var(--secondary-text-color); }
         .source-status [data-status="temporarily_unavailable"], .source-status [data-status="stale"], .source-status [data-status="partial"] { color: var(--primary-text-color); border-inline-start: 3px solid var(--warning-color, #d18c00); padding-inline-start: 7px; }
         .source-status [data-status="ok"] { color: var(--secondary-text-color); }
-        .product-legend { position: absolute; bottom: 22px; left: 8px; right: 8px; z-index: 450; padding: 6px 8px; border-radius: 6px; background: var(--card-background-color); color: var(--secondary-text-color); font-size: 0.7rem; pointer-events: none; }
+        .map-block, .map-explanations { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+        .map-explanations > * { min-width: 0; overflow-wrap: anywhere; }
+        .map-explanations .info-panel { position: static; max-width: none; margin: 0; }
+        .product-legend { padding: 6px 8px; border-radius: 6px; background: var(--card-background-color); color: var(--secondary-text-color); font-size: 0.7rem; }
         .product-legend .swatches { display: flex; flex-wrap: wrap; gap: 4px 10px; }
         .product-legend i { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border-radius: 2px; }
         button:focus-visible, [role="button"]:focus-visible, input:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
@@ -1517,12 +1602,10 @@ class RainRadarCard extends HTMLElement {
                 <div class="icon-col"><ha-icon class="icon" icon="mdi:weather-cloudy-alert"></ha-icon></div>
                 <div class="district"></div>
                 <div class="toggle-col">
-                  <div
+                  <button type="button"
                     class="details-toggle"
-                    role="button"
-                    tabindex="0"
                     aria-expanded="false"
-                  ></div>
+                  ></button>
                 </div>
               </div>
               <div class="source-status" aria-live="polite"><div class="radar-health"></div><div class="forecast-health"></div></div>
@@ -1579,7 +1662,8 @@ class RainRadarCard extends HTMLElement {
 
   _mapBlockHtml() {
     return `
-      <div class="radar" data-meta-key="map">
+      <div class="map-block" data-meta-key="map">
+      <div class="radar">
         <div class="radar-map"></div>
         <div class="map-tools">
           <button type="button" class="map-tool recenter" title="${escapeHtml(this._t("recenter_map"))}">
@@ -1587,15 +1671,18 @@ class RainRadarCard extends HTMLElement {
           </button>
         </div>
         <div class="map-status" role="status"></div>
-        <div class="product-legend"></div>
         <div class="message">
           <div>${escapeHtml(this._t("data_unavailable"))}</div>
         </div>
+      </div>
+      <div class="map-explanations">
+        <div class="product-legend"></div>
         <div class="info-panel">
           <strong></strong>
           <span class="info-status"></span>
           <span class="info-attribution"></span>
         </div>
+      </div>
       </div>
     `;
   }
@@ -1640,11 +1727,6 @@ class RainRadarCard extends HTMLElement {
     });
     const detailsToggle = this.shadowRoot.querySelector(".details-toggle");
     detailsToggle?.addEventListener("click", (event) => this._toggleDetails(event));
-    detailsToggle?.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter" && event.key !== " ") return;
-      event.preventDefault();
-      this._toggleDetails(event);
-    });
   }
 
   _ensureLayout() {
@@ -1677,7 +1759,7 @@ class RainRadarCard extends HTMLElement {
 
     const validity = this._forecastValidity(context);
     const status = rainSoonStatus(validity.rainSoon);
-    const statusLabel = this._t(status.labelKey);
+    const statusLabel = (validity.stale ? `${this._t("fallback_data")} · ` : "") + this._t(status.labelKey);
     const alert = this.shadowRoot.querySelector(".alert");
     alert.classList.toggle("rain-on", status.className === "rain-on");
     alert.classList.toggle("rain-off", status.className === "rain-off");
@@ -1689,11 +1771,11 @@ class RainRadarCard extends HTMLElement {
     const icon = this.shadowRoot.querySelector(".icon");
     icon?.setAttribute("icon", status.icon);
 
-    const title = this._config.title || this._t("default_title");
+    const title = this._config.title || locationNameFromEntity(main, this._hass) || this._t("default_title");
     this.shadowRoot.querySelector(".district").textContent = title;
 
     const staleText = radarMetadata?.isStale ? ` ${this._t("stale_radar")}` : "";
-    const locationName = locationNameFromEntity(main);
+    const locationName = locationNameFromEntity(main, this._hass);
     const forecastProvider = provider?.attributes?.forecast_provider_id;
     const providerName = ({ dmi: "DMI", smhi: "SMHI", met_no: "MET Norway" })[forecastProvider] || stateText(provider, this._t("unknown"));
     const coverageText = coverageOk ? this._t("coverage_active") : this._t("coverage_unknown");
@@ -1705,13 +1787,13 @@ class RainRadarCard extends HTMLElement {
         : this._t("forecast_unavailable");
 
     this._setMetaValue("status", statusLabel);
-    this._setMetaValue("precipitation", this._number(validity.precipitationValue, " mm/h"));
+    this._setMetaValue("precipitation", (validity.stale && validity.precipitationValue !== null ? `${this._t("fallback_data")} · ` : "") + this._number(validity.precipitationValue, " mm/h"));
     const resolution = minuteValue(precipitation?.attributes?.resolution_minutes || arrival?.attributes?.resolution_minutes);
     const dryWindow = minuteValue(precipitation?.attributes?.rain_soon_window_minutes);
     const knownDryWindow = validity.rainSoon?.state === "off" &&
       precipitation?.attributes?.window_complete === true && dryWindow > 0;
     this._setMetaValue("arrival", validity.arrival && context.arrivalMinutes !== null
-      ? this._arrival(context.arrivalMinutes, resolution)
+      ? this._arrival(context.arrivalMinutes, resolution, context.arrivalAnchor)
       : knownDryWindow ? `${this._t("no_arrival_within")} ${this._number(dryWindow)} min`
         : this._t("unknown"));
     const riskValue = validity.riskValue;
@@ -1719,7 +1801,7 @@ class RainRadarCard extends HTMLElement {
     const riskText = thresholdMethod
       ? (riskValue === null ? this._t("unknown") : this._t(riskValue > 0 ? "threshold_wet" : "threshold_dry")) + ` (${this._t("threshold_method")})`
       : this._number(riskValue, "%");
-    this._setMetaValue("risk", riskText + (riskValue !== null && risk?.attributes?.window_complete === false
+    this._setMetaValue("risk", (risk?.attributes?.is_stale === true && riskValue !== null ? `${this._t("fallback_data")} · ` : "") + riskText + (riskValue !== null && risk?.attributes?.covered_until ? ` · ${this._t("covered_until")} ${this._time(risk.attributes.covered_until)}` : "") + (riskValue !== null && risk?.attributes?.window_complete === false
       ? ` · ${this._t("partial_window")}` : ""));
     const hours = minuteValue(risk?.attributes?.window_hours ?? risk?.attributes?.forecast_hours ?? 12);
     this.shadowRoot.querySelectorAll('[data-meta-key="risk"] b').forEach((label) => {
@@ -1739,7 +1821,7 @@ class RainRadarCard extends HTMLElement {
     this.shadowRoot.querySelector(".message").hidden = !isUnavailable;
     this.shadowRoot.querySelector(".info-panel").hidden = !this._config.show_info_panel;
     this.shadowRoot.querySelector(".info-panel strong").textContent =
-      `${radarMetadata.attribution || this._t("radar")} · ${this._t(activeFrame?.kind === "forecast" ? "radar_forecast" : "observation")}`;
+      `${radarMetadata.attribution || this._t("radar")} · ${this._t(frameTypeKey(activeFrame))}`;
     this.shadowRoot.querySelector(".info-status").textContent =
       activeFrame?.kind === "forecast"
         ? this._forecastSummary(activeFrame, threshold)
@@ -1861,12 +1943,12 @@ class RainRadarCard extends HTMLElement {
     const requestedFrame = activeFrame;
     if (this._isMapVisible()) activeFrame = this._displayedFrame;
     const detail = this._forecastSummary(activeFrame, context.threshold) || forecastDetail;
-    const displayedType = activeFrame ? this._t(activeFrame.kind === "forecast" ? "radar_forecast" : "observation") : this._t("waiting");
+    const displayedType = this._t(frameTypeKey(activeFrame));
     if (this._isMapVisible()) {
       this.shadowRoot.querySelector(".info-panel strong").textContent = `${context.radarMetadata?.attribution || this._t("radar")} · ${displayedType}`;
       this.shadowRoot.querySelector(".info-status").textContent = activeFrame ? `${displayedType} · ${this._time(activeFrame.time, true)}` : this._t("radar_loading");
     }
-    this.shadowRoot.querySelector(".timeline-phase").textContent = this._t(activeFrame ? (activeFrame.kind === "forecast" ? "radar_forecast" : "observation") : "waiting");
+    this.shadowRoot.querySelector(".timeline-phase").textContent = this._t(frameTypeKey(activeFrame));
     this.shadowRoot.querySelector(".timeline-detail").textContent = detail;
     this.shadowRoot.querySelector(".frame-time").textContent = `${this._t("selected_image")} ${this._time(activeFrame?.time, true)}`;
 
@@ -1874,7 +1956,7 @@ class RainRadarCard extends HTMLElement {
     input.max = String(Math.max(0, timelineFrames.length - 1));
     input.value = String(this._activeFrame);
     input.disabled = !hasTimeline;
-    input.setAttribute("aria-valuetext", `${this._t(requestedFrame?.kind === "forecast" ? "radar_forecast" : "observation")} ${this._time(requestedFrame?.time, true)}`);
+    input.setAttribute("aria-valuetext", `${this._t(frameTypeKey(requestedFrame))} ${this._time(requestedFrame?.time, true)}`);
 
     const playButton = this.shadowRoot.querySelector(".play");
     playButton.disabled = !hasTimeline;
@@ -2434,7 +2516,7 @@ class RainRadarCard extends HTMLElement {
         throw new Error("Leaflet ESM loaded but did not expose L.map");
       } catch (err) {
         const jsId = "rain-radar-leaflet-js";
-        return await new Promise((resolve, reject) => {
+        return await this._withTimeout(new Promise((resolve, reject) => {
           try {
             if (window.L && window.L.map) {
               resolve(window.L);
@@ -2455,9 +2537,13 @@ class RainRadarCard extends HTMLElement {
           } catch (error) {
             reject(err || error);
           }
-        });
+        }), 12000, "Leaflet script load timed out");
       }
-    })();
+    })().catch(error => {
+      window.__rainRadarLeafletPromise = null;
+      document.getElementById("rain-radar-leaflet-js")?.remove();
+      throw error;
+    });
 
     return window.__rainRadarLeafletPromise;
   }
@@ -2576,7 +2662,9 @@ class RainRadarCard extends HTMLElement {
   }
 
   _locale() {
-    return { ...this._hass?.locale, language: this._hass?.locale?.language || this._hass?.language || "en" };
+    return { ...this._hass?.locale,
+      timeZone: this._hass?.locale?.time_zone === "server" ? this._hass?.config?.time_zone : undefined,
+      language: this._hass?.locale?.language || this._hass?.language || "en" };
   }
 
   _time(value, date = false) {
@@ -2587,7 +2675,7 @@ class RainRadarCard extends HTMLElement {
     return minuteValue(value) === null ? this._t("unknown") : numberText(value, suffix, this._locale());
   }
 
-  _arrival(value, resolution) {
+  _arrival(value, resolution, anchor) {
     const minutes = minuteValue(value);
     if (minutes === null) return this._t("unknown");
     if (minutes <= 0) return this._t("now");
@@ -2599,7 +2687,7 @@ class RainRadarCard extends HTMLElement {
     const approximate = "";
     const rounded = resolution >= 60 ? Math.round(minutes / 60) * 60 : Math.round(minutes);
     const duration = rounded >= 60 ? `${this._number(Math.floor(rounded / 60))} h${rounded % 60 ? ` ${rounded % 60} min` : ""}` : `${Math.max(1, rounded)} min`;
-    const clock = this._time(new Date(Date.now() + minutes * 60000));
+    const clock = this._time(anchor || new Date(Date.now() + minutes * 60000));
     const format = this._config.arrival_format;
     return approximate + (format === "time" ? clock : format === "minutes" ? `${Math.max(1, rounded)} min` :
       format === "duration_time" || (format === "auto" && rounded >= 60) ? `${duration} (${clock})` : duration);
@@ -2616,17 +2704,18 @@ class RainRadarCard extends HTMLElement {
     const precipitation = context.precipitation;
     const risk = context.risk;
     const stale = precipitation?.attributes?.is_stale === true || context.main?.attributes?.is_stale === true;
-    const precipitationValue = stale ? null : minuteValue(stateText(precipitation, null));
-    const riskNumber = risk?.attributes?.is_stale === true ? null : minuteValue(stateText(risk, null));
+    const precipitationValue = minuteValue(stateText(precipitation, null));
+    const riskNumber = minuteValue(stateText(risk, null));
     const riskValue = riskNumber === 0 && risk?.attributes?.window_complete === false ? null : riskNumber;
-    const rainSoon = stale || (context.main?.state === "off" && precipitation?.attributes?.window_complete === false)
+    const rainSoon = (context.main?.state === "off" && precipitation?.attributes?.window_complete === false)
       ? null : context.main;
     return {
       precipitationValue,
       riskValue,
       rainSoon,
-      pointData: !stale && precipitation?.state !== "unavailable",
-      arrival: !stale && context.arrival?.attributes?.is_stale !== true && context.arrival?.state !== "unavailable",
+      stale,
+      pointData: precipitation?.state !== "unavailable" && (precipitationValue !== null || forecastSamples(precipitation, context.forecastWindow || 60).length > 0),
+      arrival: context.arrival?.state !== "unavailable",
       pointAvailable: precipitationValue !== null || ["on", "off"].includes(rainSoon?.state),
     };
   }
@@ -2638,7 +2727,7 @@ class RainRadarCard extends HTMLElement {
     ]) {
       const element = this.shadowRoot.querySelector(`.${source}-health`);
       const validity = this._forecastValidity(context);
-      const partial = source === "forecast" && quality.status !== "ok" &&
+      const partial = source === "forecast" && !["ok", "stale", "outside_coverage"].includes(quality.status) &&
         (validity.pointAvailable || validity.riskValue !== null);
       const status = partial ? "partial" : quality.status || (source === "radar" && context.timelineFrames.length ? "ok" : "unknown");
       const parts = [`${label}: ${this._t(`quality_${status}`)}`];
@@ -2719,6 +2808,9 @@ class RainRadarCard extends HTMLElement {
         threshold_method: "Threshold result, not probability",
         quality_ok: "Available",
         quality_stale: "Old data",
+        fallback_data: "Cached forecast",
+        covered_until: "Covered until",
+        reason_missing_region: "The regional image feed is missing",
         quality_temporarily_unavailable: "Temporarily unavailable",
         quality_outside_coverage: "Outside coverage",
         quality_unknown: "Unknown",
@@ -2745,7 +2837,7 @@ class RainRadarCard extends HTMLElement {
         rain_soon: "Rain soon",
         no_rain_soon: "No rain soon",
         rain_unknown: "Rain status unknown",
-        coverage_active: "Radar coverage active",
+        coverage_active: "Regional radar images available",
         coverage_unknown: "Coverage unknown",
         stale_radar: "- stale radar data",
         forecast_data: "Forecast data",
@@ -2804,6 +2896,9 @@ class RainRadarCard extends HTMLElement {
         threshold_method: "Tröskelutfall, inte sannolikhet",
         quality_ok: "Tillgänglig",
         quality_stale: "Gamla data",
+        fallback_data: "Reservprognos",
+        covered_until: "Täckt till",
+        reason_missing_region: "Det regionala bildflödet saknas",
         quality_temporarily_unavailable: "Tillfälligt otillgänglig",
         quality_outside_coverage: "Utanför täckning",
         quality_unknown: "Okänd",
@@ -2830,7 +2925,7 @@ class RainRadarCard extends HTMLElement {
         rain_soon: "Regn snart",
         no_rain_soon: "Inget regn snart",
         rain_unknown: "Regnstatus okänd",
-        coverage_active: "Radartäckning aktiv",
+        coverage_active: "Regionala radarbilder tillgängliga",
         coverage_unknown: "Täckning okänd",
         stale_radar: "- gammal radardata",
         forecast_data: "Prognosdata",

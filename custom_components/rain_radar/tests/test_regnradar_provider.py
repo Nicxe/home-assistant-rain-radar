@@ -336,7 +336,9 @@ async def test_live_regnradar_timestamp_format(field, value):
     frames = await provider.async_get_radar_frames(
         Location(59, 18), _options("denmark")
     )
-    assert frames.latest_time == datetime(2026, 9, 6, 10, tzinfo=UTC)
+    assert frames.latest_time == (
+        None if field == "created_at" else datetime(2026, 9, 6, 10, tzinfo=UTC)
+    )
 
 
 async def test_http_revalidation_deadline_does_not_age_fresh_observation():
@@ -383,3 +385,13 @@ def test_revised_image_at_same_valid_time_has_separate_cache_identity():
     assert first == _frame_id_for(
         "nordic", "fcst", time, "https://api.regnradar.se/radar/file/first.png"
     )
+
+
+@pytest.mark.asyncio
+async def test_missing_region_is_not_geographical_noncoverage():
+    provider = RegnradarProvider(
+        FakeClient({}), forecast_provider=FakeForecastProvider()
+    )
+    result = await provider.async_get_radar_frames(Location(59, 18), _options())
+    assert result.coverage_status == CoverageStatus.UNKNOWN
+    assert provider.radar_error_reason == "missing_region"

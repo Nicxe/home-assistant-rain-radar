@@ -266,12 +266,21 @@ def _async_component_loaded_listener(hass: HomeAssistant) -> Callable[[], None]:
 async def async_setup_frontend(hass: HomeAssistant) -> None:
     """Sync the card file and ensure Lovelace resource registration."""
     state: dict[str, Any] = hass.data.setdefault(FRONTEND_DATA_KEY, {})
-    cache_key = await _cache_key_for_dev(hass)
-
-    if state.get("cache_key") != cache_key:
-        await _async_sync_card_to_local_www(hass)
-        if await _async_ensure_card_resource(hass):
-            state["cache_key"] = cache_key
+    try:
+        cache_key = await _cache_key_for_dev(hass)
+        if state.get("cache_key") != cache_key:
+            await _async_sync_card_to_local_www(hass)
+            if await _async_ensure_card_resource(hass):
+                state["cache_key"] = cache_key
+    except OSError:
+        if not state.get("asset_error"):
+            _LOGGER.warning(
+                "Unable to install card assets; check www permissions and reload the integration"
+            )
+        state["asset_error"] = True
+        return
+    if state.pop("asset_error", False):
+        _LOGGER.info("Card assets installed successfully")
 
     if state.get("setup_done"):
         return

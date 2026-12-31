@@ -308,6 +308,7 @@ class RainRadarOptionsFlow(config_entries.OptionsFlow):
                         self._config_entry,
                         title=data[CONF_NAME],
                         unique_id=_location_identity(data),
+                        options=data,
                     )
                     return self.async_create_entry(title="", data=data)
 
@@ -338,7 +339,7 @@ class RainRadarOptionsFlow(config_entries.OptionsFlow):
         }
         return self.async_show_form(
             step_id="init",
-            data_schema=_schema(defaults),
+            data_schema=_schema({**defaults, **(user_input or {})}),
             errors=errors,
         )
 

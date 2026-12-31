@@ -705,3 +705,16 @@ async def test_transport_exception_chain_is_not_exported(hass, monkeypatch):
         )
     assert error.value.__suppress_context__
     assert "private-house" not in "".join(traceback.format_exception(error.value))
+
+
+async def test_met_203_keeps_known_version_and_warns_once(hass, caplog):
+    from custom_components.rain_radar.const import MET_NO_LOCATIONFORECAST_COMPLETE_URL
+
+    client = RainRadarApiClient(hass, "")
+    for _ in range(2):
+        await client._raise_for_status(
+            _Response(203), MET_NO_LOCATIONFORECAST_COMPLETE_URL
+        )
+    assert caplog.text.count("deprecated product version") == 1
+    with pytest.raises(RainRadarApiError):
+        await client._raise_for_status(_Response(203), "https://example.com/beta")

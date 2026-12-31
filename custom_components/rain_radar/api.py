@@ -18,7 +18,11 @@ from aiohttp import ClientError, ClientResponse, ContentTypeError
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import aiohttp_client
 
-from .const import get_user_agent
+from .const import (
+    MET_NO_LOCATIONFORECAST_COMPLETE_URL,
+    MET_NO_NOWCAST_COMPLETE_URL,
+    get_user_agent,
+)
 from .providers.models import CacheMetadata
 
 _LOGGER = logging.getLogger(__name__)
@@ -375,6 +379,19 @@ class RainRadarApiClient:
         auth_required: bool = False,
     ) -> None:
         if response.status == 200:
+            return
+        if response.status == 203 and url in (
+            MET_NO_LOCATIONFORECAST_COMPLETE_URL,
+            MET_NO_NOWCAST_COMPLETE_URL,
+        ):
+            warned = self.hass.data.setdefault("rain_radar_api_version_warnings", set())
+            if url not in warned:
+                _LOGGER.warning(
+                    "MET Norway reports a deprecated product version; check provider documentation before upgrading"
+                )
+                warned.add(url)
+            # Keep the explicitly configured stable version; providers still
+            # validate its payload. Never discover or select a beta endpoint.
             return
 
         text = await response.text()

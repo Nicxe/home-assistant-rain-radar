@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -64,7 +64,7 @@ def _data_age_minutes(data: RainRadarData) -> int | None:
         data.radar_frames.latest_time,
     ]
     latest = max((value for value in timestamps if value is not None), default=None)
-    if latest is None:
+    if latest is None or latest > datetime.now(UTC) + timedelta(minutes=5):
         return None
     return max(0, round((datetime.now(UTC) - latest).total_seconds() / 60))
 
@@ -104,6 +104,17 @@ def _rain_risk_attrs(data: RainRadarData) -> dict[str, Any]:
         ATTR_LAST_UPDATED: data.rain_risk.updated_at.isoformat()
         if data.rain_risk.updated_at
         else None,
+    }
+
+
+def _arrival_attrs(data: RainRadarData) -> dict[str, Any]:
+    """Anchor the existing rounded estimate to its calculation time."""
+    minutes = data.precipitation.rain_arrival_minutes
+    return {
+        "arrival_time": (data.updated_at + timedelta(minutes=minutes)).isoformat()
+        if minutes is not None
+        else None,
+        "calculated_at": data.updated_at.isoformat(),
     }
 
 
@@ -170,6 +181,7 @@ SENSORS: tuple[RainRadarSensorDescription, ...] = (
         icon="mdi:timer-outline",
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda data: data.precipitation.rain_arrival_minutes,
+        attrs_fn=_arrival_attrs,
     ),
     RainRadarSensorDescription(
         key="data_age",

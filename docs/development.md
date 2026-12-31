@@ -41,3 +41,12 @@ For the December 2026 P1 maintenance verification, local tests use a separate
 `ruff==0.14.11`. This matches HAdev Core 2026.12.4 without running older Core
 versions on macOS. The repository's existing CI/test dependency pin is unchanged.
 No Bluetooth override is needed for this isolated environment.
+
+
+P2 adds a separate blocking `lint-and-package` CI job with Ruff 0.14.11 and an
+actual ZIP/source comparison. Run `python scripts/validate-package.py` after
+`./scripts/build-release-zip.sh`. It checks required notices, complete package
+membership, unwanted files and every packaged file's contents. This does not
+publish anything. The local `.venv-p1` still uses Core 2026.12.4, while the existing
+CI dependency pin and Bluetooth override remain unchanged; local results are
+not a claim that GitHub CI or the minimum supported Core has been run.

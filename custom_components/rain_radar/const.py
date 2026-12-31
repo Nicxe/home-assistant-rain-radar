@@ -82,10 +82,7 @@ MET_NO_RADAR_ANIMATION_URL = (
 
 SMHI_ATTRIBUTION = "Data from SMHI"
 SMHI_FORECAST_PARAMETERS = (
-    "precipitation_amount_mean,"
-    "probability_of_precipitation,"
-    "predominant_precipitation_type_at_surface,"
-    "symbol_code"
+    "precipitation_amount_mean,probability_of_precipitation,symbol_code"
 )
 SMHI_FORECAST_URL_TEMPLATE = (
     "https://opendata-download-metfcst.smhi.se/api/category/snow1g/version/1/"

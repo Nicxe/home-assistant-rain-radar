@@ -198,49 +198,21 @@ Manual Lovelace resource setup should only be needed for troubleshooting. If you
 
 ## Automation Examples
 
-Rain soon notification:
+Use [the automation guide](docs/automations.md) to choose between a notification
+for a new rain episode and an action that can recover after a data interruption.
+Check freshness and completeness on the entity used by the automation. An
+unavailable or unknown value is not a dry forecast. Numeric threshold triggers
+can fire again when an entity returns after an interruption.
 
-```yaml
-triggers:
-  - trigger: state
-    entity_id: binary_sensor.home_rain_soon
-    to: "on"
-actions:
-  - action: notify.mobile_app_phone
-    data:
-      message: "Rain is expected soon."
-mode: single
-```
+The `rain_arrival` entity retains its numeric minutes value and now also exposes
+`arrival_time` and `calculated_at`. The card anchors its estimate to these times
+and follows the Home Assistant profile's local/server time-zone preference.
+Hourly model estimates remain approximate.
 
-Rain intensity threshold:
-
-```yaml
-triggers:
-  - trigger: numeric_state
-    entity_id: sensor.home_precipitation_now
-    above: 0.5
-actions:
-  - action: notify.mobile_app_phone
-    data:
-      message: "Rain intensity is increasing."
-mode: single
-```
-
-Rain risk threshold:
-
-```yaml
-triggers:
-  - trigger: numeric_state
-    entity_id: sensor.home_rain_risk_12h
-    above: 70
-actions:
-  - action: notify.mobile_app_phone
-    data:
-      message: "There is a high chance of rain in the next 12 hours."
-mode: single
-```
-
-
+The historical `radar_coverage` entity identifies the regional image feed;
+`coverage_scope: regional_image_feed` does not prove radar coverage at your point.
+Rain indicators include precipitation such as snow and mixed precipitation.
+The historical entity names and IDs are retained for existing dashboards.
 
 ## Contributing
 

@@ -217,10 +217,10 @@ test('rendered status keeps unknown/stale/outside coverage distinct from dry and
     card.hass = current; await settle();
     card._layoutRendered = true; card._setMetaValue = (key, value) => { values[key] = value; };
     Card.prototype._update.call(card);
-    assert.equal(values.status, 'Regnstatus okänd', quality);
-    assert.equal(values.precipitation, 'Okänt', quality);
+    assert.equal(values.status, quality === 'stale' ? 'Reservprognos · Inget regn snart' : 'Regnstatus okänd', quality);
+    assert.equal(values.precipitation, quality === 'stale' ? 'Reservprognos · 0 mm/h' : 'Okänt', quality);
     assert.equal(card.shadowRoot.querySelector('.message').hidden, true);
-    assert.equal(card.shadowRoot.querySelector('.info-status').textContent, 'Regnstatus okänd');
+    assert.equal(card.shadowRoot.querySelector('.info-status').textContent, values.status);
     assert.doesNotMatch(card.shadowRoot.querySelector('.info-panel strong').textContent, /MET Norway/);
   }
 });
@@ -420,8 +420,8 @@ test('an incomplete or stale long-term risk never hides fresh current precipitat
     current.states[risk.entity_id] = risk; current.states['sensor.a_provider'].attributes.forecast_provider_id = 'met_no';
     card.hass = current; await settle(); card._layoutRendered = true; card._setMetaValue = (key, value) => { values[key] = value; };
     Card.prototype._update.call(card);
-    assert.equal(values.precipitation, '1,2 mm/h'); assert.equal(values.status, 'Regn snart'); assert.equal(values.risk, 'Okänt');
-    assert.match(card.shadowRoot.querySelector('.forecast-health').textContent, /Delvis tillgänglig.*Korttidsprognos tillgänglig.*Regnriskdata saknas/);
+    assert.equal(values.precipitation, '1,2 mm/h'); assert.equal(values.status, 'Regn snart'); assert.equal(values.risk, quality === 'stale' ? 'Reservprognos · 70% · Ofullständigt tidsfönster' : 'Okänt');
+    assert.match(card.shadowRoot.querySelector('.forecast-health').textContent, quality === 'stale' ? /Gamla data/ : /Delvis tillgänglig.*Korttidsprognos tillgänglig/);
   }
 });
 
@@ -656,4 +656,112 @@ test('a revised forecast file preserves selection by valid time and kind', async
   await card._loadFrames('a');
   assert.equal(card._activeFrame, 1);
   assert.equal(card._context().activeFrame.id, 'revised');
+});
+
+
+test('text-only mode makes no frame requests or image preloads', async () => {
+  const { card, scope } = environment(); let calls = 0, images = 0;
+  scope.Image = class { set src(value) { images++; } };
+  card._config.show_map = false; card._config.show_timeline = false;
+  card._config.default_animation_mode = 'playing';
+  card.hass = hass(async () => { calls++; return payload(); }); await settle();
+  assert.equal(calls, 0); assert.equal(images, 0); assert.equal(card._playing, false);
+});
+
+test('reconnecting during retry delay schedules the remaining wait', async () => {
+  const { card, timers, advance } = environment(); let calls = 0;
+  card.hass = hass(async () => { if (++calls === 1) throw Error(); return payload(); }); await settle();
+  card.disconnectedCallback(); advance(3000); card.connectedCallback(); await settle();
+  const timer = [...timers.values()].at(-1);
+  assert.equal(timer?.delay, 12000);
+  advance(12000); timer.callback(); await settle(); assert.equal(calls,2);
+});
+
+test('changing only source age does not reload metadata', async () => {
+  const { card } = environment(); let calls = 0;
+  const h = hass(async () => { calls++; return payload(); });
+  h.states['sensor.a_latest_radar_time'].attributes.radar_status = {status:'ok',data_age_seconds:10};
+  card.hass = h; await settle();
+  card.hass = {...h, states:{...h.states, 'sensor.a_latest_radar_time':{...h.states['sensor.a_latest_radar_time'],attributes:{...h.states['sensor.a_latest_radar_time'].attributes, radar_status:{status:'ok',data_age_seconds:70}}}}};
+  await settle(); assert.equal(calls,1);
+});
+
+test('server timezone respects both daylight saving transitions', () => {
+  const { card } = environment(); card._hass = {locale:{language:'sv',time_format:'24',time_zone:'server'},config:{time_zone:'Europe/Stockholm'}};
+  assert.equal(card._time('2026-03-29T00:30:00Z'),'01:30');
+  assert.equal(card._time('2026-03-29T01:30:00Z'),'03:30');
+  assert.equal(card._time('2026-10-25T00:30:00Z'),'02:30');
+  assert.equal(card._time('2026-10-25T01:30:00Z'),'02:30');
+});
+
+test('arrival clock remains anchored while remaining minutes count down', async () => {
+  const { card, advance } = environment();
+  const h = hass(async () => payload());
+  const arrival = state('a','rain_arrival','10',{arrival_time:'2026-09-06T08:40:00Z'});
+  h.states[arrival.entity_id] = arrival;
+  card.hass = h; await settle();
+  assert.equal(card._context().arrivalMinutes,10);
+  advance(4*60000);
+  assert.equal(card._context().arrivalMinutes,6);
+});
+
+test('card suggestion never chooses between two locations', () => {
+  const { Card } = environment();
+  const h = hass(null);
+  assert.equal(Card.getStubConfig(h).entity,'binary_sensor.a_rain_soon');
+  h.states['binary_sensor.b_rain_soon'] = state('b','rain_soon');
+  assert.equal(Card.getStubConfig(h).entity,'');
+  assert.equal(Card.getStubConfig(h).title,undefined);
+});
+
+test('entity indexing scans once per states snapshot and never on image steps', async () => {
+  const { card, scope } = environment();
+  vm.runInContext('globalThis.scanCount = 0; const values = Object.values; Object.values = (...args) => { scanCount++; return values(...args); };', scope);
+  const h = hass(async () => payload());
+  for(let i=0;i<1000;i++) h.states['sensor.other_'+i] = {entity_id:'sensor.other_'+i,state:'0',attributes:{}};
+  card.hass = h; await settle(); scope.scanCount = 0;
+  card._context(); card._setActiveFrame(1); card._context();
+  assert.equal(scope.scanCount,0);
+  card.hass = {...h,states:{...h.states,'sensor.other_0':{...h.states['sensor.other_0'],state:'1'}}};
+  await settle(); assert.ok(scope.scanCount <= 1);
+});
+
+
+test('visibility suspension preserves playback choice and does not fetch while hidden', async () => {
+  const { card } = environment(); let calls = 0;
+  card.hass = hass(async () => { calls++; return payload(); }); await settle();
+  card._start(); assert.equal(card._playing,true);
+  card._setVisibility(true); assert.equal(card._playing,false);
+  card._refreshFrames(true); await settle(); assert.equal(calls,1);
+  card._setVisibility(false); await settle(); assert.equal(card._playing,true);
+  card._stop(); card._setVisibility(true); card._setVisibility(false);
+  assert.equal(card._playing,false);
+});
+
+test('registry and state changes replace renamed related entities', async () => {
+  const { card } = environment(); const h = hass(async () => payload());
+  card.hass = h; await settle();
+  const renamed = {...h.states['sensor.a_precipitation_now'],entity_id:'sensor.garden_rain',state:'1.5'};
+  const states = {...h.states}; delete states['sensor.a_precipitation_now']; states[renamed.entity_id] = renamed;
+  card.hass = {...h,states}; await settle();
+  assert.equal(card._context().precipitation,renamed);
+});
+
+test('unknown image types are never labelled as observations', async () => {
+  const { card } = environment();
+  card.hass = hass(async () => ({frames:[{id:'new',type:'new_product',time:'2026-09-06T08:20:00Z',image_url:'/new'}]}));
+  await settle(); assert.equal(card._context().timelineFrames[0].kind,'unknown');
+  card._config.show_map = false;
+  card._syncFrameUi(card._context().activeFrame,card._context());
+  assert.equal(card.shadowRoot.querySelector('.timeline-phase').textContent,'Okänt');
+});
+
+test('Leaflet load failure clears shared promise and allows recovery', async () => {
+  const { card, scope } = environment(); let removed = false;
+  scope.setTimeout = scope.window.setTimeout; scope.clearTimeout = scope.window.clearTimeout;
+  scope.document = {getElementById:()=>({remove(){removed=true;},addEventListener(type, cb){if(type==='error') cb();}}),head:{appendChild(){}},createElement:()=>({})};
+  await assert.rejects(card._ensureLeaflet());
+  assert.equal(scope.window.__rainRadarLeafletPromise,null); assert.equal(removed,true);
+  scope.window.L = {map(){}};
+  assert.equal(await card._ensureLeaflet(),scope.window.L);
 });

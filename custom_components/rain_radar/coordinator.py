@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 import logging
 
 from homeassistant.config_entries import ConfigEntry
@@ -139,6 +139,8 @@ class RainRadarCoordinator(DataUpdateCoordinator[RainRadarData]):
         forecast_state = (
             "temporarily_unavailable"
             if forecast_error or forecast_unavailable
+            else "outside_coverage"
+            if precipitation.coverage_status == CoverageStatus.OUTSIDE_COVERAGE
             else "stale"
             if forecast_stale
             else "unknown"
@@ -282,7 +284,9 @@ class RainRadarCoordinator(DataUpdateCoordinator[RainRadarData]):
 
 
 def _age(value: datetime | None, now: datetime) -> int | None:
-    return max(0, round((now - value).total_seconds())) if value else None
+    if value is None or value > now + timedelta(minutes=5):
+        return None
+    return max(0, round((now - value).total_seconds()))
 
 
 def _datetime(value: str | None) -> datetime | None:

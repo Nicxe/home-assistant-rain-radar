@@ -315,3 +315,26 @@ async def test_options_rename_keeps_ids_and_radius(
         rain_radar_config_entry.unique_id == f"{DEFAULT_FORECAST_PROVIDER}:60.0,18.0686"
     )
     assert rain_radar_config_entry.options[CONF_SAMPLE_RADIUS_M] == 1000
+
+
+async def test_options_changes_notify_once_with_final_values(
+    hass, rain_radar_config_entry
+):
+    """A title and point change must not reload the old options first."""
+    rain_radar_config_entry.add_to_hass(hass)
+    observed = []
+
+    async def updated(_hass, entry):
+        observed.append((entry.title, dict(entry.options)))
+
+    unsub = rain_radar_config_entry.add_update_listener(updated)
+    values = {**VALID_INPUT, CONF_NAME: "Garden", CONF_LATITUDE: 60}
+    result = await hass.config_entries.options.async_init(
+        rain_radar_config_entry.entry_id
+    )
+    await hass.config_entries.options.async_configure(result["flow_id"], values)
+    await hass.async_block_till_done()
+    unsub()
+    assert len(observed) == 1
+    assert observed[0][0] == "Garden"
+    assert observed[0][1][CONF_LATITUDE] == 60
