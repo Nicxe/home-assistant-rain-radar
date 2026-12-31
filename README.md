@@ -245,3 +245,21 @@ mode: single
 ## Contributing
 
 Use GitHub issues for bug reports, feature requests, and support questions. Pull requests should include relevant tests and keep user-facing text in English.
+
+### Forecast boundaries and maintenance compatibility
+
+Existing entity IDs, the `rain_risk_12h` key, card type and saved settings are retained.
+A saved rain threshold of zero now means strictly positive precipitation. Dry
+0 mm/h no longer produces a rain signal. Positive thresholds include equality
+with a small tolerance for floating-point arithmetic only. Rain soon uses the
+exact interval start before the end of the configured window; displayed arrival
+minutes are rounded separately. These corrections may change states at boundaries.
+
+The risk sensor exposes `covered_from` and `covered_until` in addition to the
+existing `window_complete`. These describe continuous known interval coverage
+containing the calculation time, stopping at a gap. They do not prove freshness;
+keep checking `is_stale`. Positive partial risk remains useful, while incomplete
+zero risk remains unknown. SMHI intervals use their actual duration for mm/h.
+
+Sources, data transformations and licences are documented in the packaged
+[NOTICE](custom_components/rain_radar/NOTICE.md) and linked from the radar map.

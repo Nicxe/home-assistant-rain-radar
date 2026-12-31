@@ -127,7 +127,7 @@ class RainRadarCoordinator(DataUpdateCoordinator[RainRadarData]):
             and not radar_frames.frames
         ):
             self.last_error_type = type(errors[0]).__name__
-            raise UpdateFailed(str(errors[0])) from errors[0]
+            raise UpdateFailed("Provider data temporarily unavailable") from None
 
         forecast_provider = getattr(self.provider, "forecast_provider", self.provider)
         diagnostics = getattr(forecast_provider, "diagnostics", {})

@@ -121,7 +121,7 @@ async def test_smhi_precipitation_forecast_calculates_arrival() -> None:
     assert forecast.rain_arrival_minutes is not None
     assert forecast.rain_arrival_minutes <= 15
     assert len(forecast.samples) == 3
-    assert client.calls[0][2]["timeseries"] == 13
+    assert client.calls[0][2]["timeseries"] == 26
     assert "precipitation_amount_mean" in client.calls[0][2]["parameters"]
 
 

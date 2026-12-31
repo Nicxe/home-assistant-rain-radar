@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Rain Radar — sources and licences</title><style>body{font:16px/1.6 system-ui;max-width:60rem;margin:2rem auto;padding:1rem}pre{white-space:pre-wrap;font:inherit}a{overflow-wrap:anywhere}</style><main><pre># Sources, licences and transformations
+
+Rain Radar is independent software. No weather or map provider endorses it.
+
+- Rain Radar code: MIT; see `LICENSE`.
+- Leaflet 1.9.4: BSD-2-Clause, copyright Volodymyr Agafonkin and CloudMade;
+  the unchanged licence is in `www/vendor/leaflet/LICENSE`.
+  Source: <a href="https://github.com/Leaflet/Leaflet/tree/v1.9.4">https://github.com/Leaflet/Leaflet/tree/v1.9.4</a>
+- MET Norway forecast data: <a href="https://api.met.no/">https://api.met.no/</a> — CC BY 4.0 / NLOD 2.0.
+  Policy: <a href="https://docs.api.met.no/doc/License">https://docs.api.met.no/doc/License</a>
+- SMHI SNOW forecast data: <a href="https://opendata.smhi.se/metfcst/snow1gv1/">https://opendata.smhi.se/metfcst/snow1gv1/</a> —
+  Creative Commons Attribution 4.0.
+  Policy: <a href="https://www.smhi.se/data/om-smhis-data/villkor-for-anvandning">https://www.smhi.se/data/om-smhis-data/villkor-for-anvandning</a>
+- Danish Meteorological Institute (DMI) forecast data:
+  <a href="https://opendataapi.dmi.dk/">https://opendataapi.dmi.dk/</a> — Creative Commons Attribution 4.0.
+  Policy: <a href="https://www.dmi.dk/friedata/dokumentation/terms-of-use">https://www.dmi.dk/friedata/dokumentation/terms-of-use</a>
+- CC BY 4.0 licence: <a href="https://creativecommons.org/licenses/by/4.0/">https://creativecommons.org/licenses/by/4.0/</a>
+- Default map: © OpenStreetMap contributors, ODbL.
+  <a href="https://www.openstreetmap.org/copyright">https://www.openstreetmap.org/copyright</a>
+  Tile usage policy: <a href="https://operations.osmfoundation.org/policies/tiles/">https://operations.osmfoundation.org/policies/tiles/</a>
+  A custom tile source retains its own attribution and terms.
+
+Rain Radar selects a geographic point and time window, converts interval
+precipitation amounts to mean mm/h, derives rain threshold indicators and
+arrival estimates, and summarizes the maximum available interval probability.
+DMI risk is a threshold indicator (0/100), not a meteorological probability.
+Missing data is kept unknown. Radar images are projected and their opacity
+and colour masks are processed for display. These are Rain Radar transformations,
+not unmodified provider products.
+
+## Regnradar imagery: permission remains unverified
+
+Regional images are retrieved from <a href="https://api.regnradar.se/">https://api.regnradar.se/</a> and credited to
+Regnradar/Vackertväder (<a href="https://regnradar.se/),">https://regnradar.se/),</a> with underlying MET Norway,
+SMHI or DMI data. The open-data licences above do not establish permission
+for redistribution or transformation of Regnradar&#x27;s processed images.
+As of 2026-12-31, no explicit third-party licence for those images has been
+verified. Before public distribution, the maintainer must document the applicable
+permission or decide on a separately planned source replacement. Existing provider
+choices and saved dashboards are preserved during this local maintenance work.
+No claim that these processed images are covered by the project&#x27;s MIT licence
+or the underlying data licence is made.
+</pre><p><a href="vendor/leaflet/LICENSE">Leaflet licence</a></p></main></html>

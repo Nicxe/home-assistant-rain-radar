@@ -39,7 +39,7 @@ class FakeImageClient:
     async def async_get_bytes(self, cache_key, url, **kwargs):
         """Return a fake PNG payload."""
         self.calls.append((cache_key, url))
-        return b"png", SimpleNamespace(expires_at=None), "image/png"
+        return b"png", SimpleNamespace(expires_at=None, no_store=False), "image/png"
 
 
 def _runtime_data():
@@ -78,7 +78,7 @@ def _runtime_data():
     image_client = FakeImageClient()
     return SimpleNamespace(
         client=image_client,
-        coordinator=SimpleNamespace(data=data),
+        coordinator=SimpleNamespace(data=data, last_update_success=True),
     )
 
 
@@ -179,3 +179,42 @@ async def test_image_view_during_reload_returns_controlled_unavailability(
     )
     assert response.status == 503
     assert "temporarily unavailable" in response.text
+
+
+async def test_total_update_failure_does_not_sign_old_frames(
+    hass, rain_radar_config_entry
+):
+    runtime = _runtime_data()
+    runtime.coordinator.last_update_success = False
+    rain_radar_config_entry.runtime_data = runtime
+    rain_radar_config_entry.add_to_hass(hass)
+    response = await RainRadarFramesView().get(
+        FakeRequest(hass), rain_radar_config_entry.entry_id
+    )
+    assert response.status == 503
+    assert "authSig" not in response.text
+    response = await RainRadarFrameImageView().get(
+        FakeRequest(hass), rain_radar_config_entry.entry_id, "regnradar-nordic-obs-test"
+    )
+    assert response.status == 503
+    assert not runtime.client.calls
+
+
+async def test_image_failure_returns_controlled_unavailability(
+    hass, rain_radar_config_entry
+):
+    from unittest.mock import AsyncMock
+
+    from custom_components.rain_radar.api import RainRadarApiTemporaryError
+
+    runtime = _runtime_data()
+    runtime.client.async_get_bytes = AsyncMock(
+        side_effect=RainRadarApiTemporaryError("private-provider-response")
+    )
+    rain_radar_config_entry.runtime_data = runtime
+    rain_radar_config_entry.add_to_hass(hass)
+    response = await RainRadarFrameImageView().get(
+        FakeRequest(hass), rain_radar_config_entry.entry_id, "regnradar-nordic-obs-test"
+    )
+    assert response.status == 503
+    assert "private-provider-response" not in response.text

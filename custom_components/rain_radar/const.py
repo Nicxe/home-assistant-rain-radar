@@ -47,7 +47,7 @@ FORECAST_PROVIDER_LABELS = {
 }
 
 DEFAULT_NAME = "Home"
-DEFAULT_CONTACT = "niklas.vilnersson@gmail.com"
+DEFAULT_CONTACT = ""
 DEFAULT_PROVIDER = PROVIDER_MET_NO
 DEFAULT_FORECAST_PROVIDER = PROVIDER_MET_NO
 DEFAULT_RADAR_AREA = "nordic"
@@ -133,4 +133,4 @@ ATTR_STATUS = "status"
 
 def get_user_agent(hass: HomeAssistant | None = None) -> str:
     """Generate the MET Norway User-Agent header."""
-    return f"home-assistant-rain-radar/{VERSION} {PROJECT_URL}"
+    return f"home-assistant-rain-radar {PROJECT_URL}"

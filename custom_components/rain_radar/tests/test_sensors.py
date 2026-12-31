@@ -513,3 +513,41 @@ async def test_each_forecast_entity_exposes_its_own_staleness(
         assert attrs["is_stale"] is True
         assert attrs["reason"] == "stale_data"
     assert hass.states.get("sensor.home_rain_risk_12h").attributes["is_stale"] is False
+
+
+@pytest.mark.parametrize("status", [401, 403])
+async def test_keyless_rejection_recovers_with_entity_identity_preserved(
+    hass, rain_radar_config_entry, mocked_provider_updates, status
+):
+    """A blocked nowcast leaves risk available and needs no reauth or new entities."""
+    from custom_components.rain_radar.api import RainRadarApiTemporaryError
+
+    precipitation, _, _ = mocked_provider_updates
+    rain_radar_config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(rain_radar_config_entry.entry_id)
+    await hass.async_block_till_done()
+    initial_ids = {
+        state.entity_id
+        for state in hass.states.async_all()
+        if "home_" in state.entity_id
+    }
+    coordinator = rain_radar_config_entry.runtime_data.coordinator
+    precipitation.side_effect = RainRadarApiTemporaryError(
+        "Provider rejected request", status_code=status, reason="request_rejected"
+    )
+    await coordinator.async_refresh()
+    assert hass.states.get("binary_sensor.home_raining_now").state == "unavailable"
+    assert hass.states.get("sensor.home_rain_risk_12h").state == "100"
+    assert not hass.config_entries.flow.async_progress_by_handler("rain_radar")
+    precipitation.side_effect = None
+    await coordinator.async_refresh()
+    assert hass.states.get("binary_sensor.home_raining_now").state == "on"
+    assert await hass.config_entries.async_reload(rain_radar_config_entry.entry_id)
+    await hass.async_block_till_done()
+    final_ids = {
+        state.entity_id
+        for state in hass.states.async_all()
+        if "home_" in state.entity_id
+    }
+    assert final_ids == initial_ids
+    assert len(final_ids) == 9

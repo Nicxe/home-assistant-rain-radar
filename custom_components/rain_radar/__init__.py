@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
 import homeassistant.helpers.config_validation as cv
 
 from .api import RainRadarApiClient
@@ -108,11 +107,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RainRadarConfigEntry) ->
         options=options,
     )
 
-    try:
-        await coordinator.async_config_entry_first_refresh()
-    except Exception as err:
-        _LOGGER.debug("First refresh failed for %s: %s", entry.title, err)
-        raise ConfigEntryNotReady from err
+    await coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = RainRadarRuntimeData(
         client=client,

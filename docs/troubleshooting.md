@@ -21,3 +21,23 @@ Rain Radar sends a descriptive User-Agent and uses cache headers and conditional
 Enable debug logging for `custom_components.rain_radar` when collecting details for a GitHub issue.
 
 Do not edit Home Assistant `.storage` files directly.
+
+## Sharing troubleshooting information
+
+Download integration diagnostics through Home Assistant. Rain Radar masks location,
+contact and user-supplied names in that export. Do not post raw configuration,
+provider request URLs, signed image URLs or dashboard exports: those may contain
+coordinates, private names or temporary access credentials. HTTP errors expose only
+status and a structured reason; response bodies and point URLs are not needed.
+
+A keyless provider rejection (401/403) is retried automatically. There is no account
+to reauthenticate. A different healthy source can remain available. MET
+Locationforecast has an independent request gate shared between entries and reloads.
+This maintenance version conservatively uses the worldwide three-hour minimum
+(including Nordic locations), with a small random delay, and honours longer server
+cache/backoff instructions. Nowcast remains on the existing five-minute cycle.
+A tighter Nordic schedule requires a verified machine-readable model boundary;
+radar image bounds are not evidence of that forecast region.
+
+See the packaged [source and licence notice](../custom_components/rain_radar/NOTICE.md),
+including the unresolved permission for Regnradar's processed images.

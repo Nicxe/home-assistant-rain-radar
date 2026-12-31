@@ -86,6 +86,12 @@ def _rain_risk_attrs(data: RainRadarData) -> dict[str, Any]:
             }
             for hour in data.rain_risk.hourly
         },
+        "covered_from": data.rain_risk.covered_from.isoformat()
+        if data.rain_risk.covered_from
+        else None,
+        "covered_until": data.rain_risk.covered_until.isoformat()
+        if data.rain_risk.covered_until
+        else None,
         "window_hours": data.options.rain_risk_horizon_hours,
         "probability_method": "threshold"
         if data.options.forecast_provider == "dmi"

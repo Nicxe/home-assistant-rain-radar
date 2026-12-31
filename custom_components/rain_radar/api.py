@@ -88,6 +88,7 @@ class RainRadarApiClient:
         self._failures: OrderedDict[str, tuple[datetime, RainRadarApiError, int]] = (
             OrderedDict()
         )
+        self._not_before: dict[str, datetime] = {}
         self.last_attempt: datetime | None = None
         self.last_success: datetime | None = None
 
@@ -110,9 +111,6 @@ class RainRadarApiClient:
             "Accept": accept,
             "User-Agent": get_user_agent(self.hass),
         }
-        if self._contact:
-            headers["From"] = self._contact
-
         if cache_key and (cached := self._cache.get(cache_key)):
             if cached.metadata.etag:
                 headers["If-None-Match"] = cached.metadata.etag
@@ -121,7 +119,11 @@ class RainRadarApiClient:
         return headers
 
     async def _async_request(
-        self, cache_key: str, fetch: Callable[[], Coroutine]
+        self,
+        cache_key: str,
+        fetch: Callable[[], Coroutine],
+        *,
+        minimum_interval: int = 0,
     ) -> tuple:
         """Reuse fresh data, one in-flight request, and bounded failure backoff."""
         now = datetime.now(UTC)
@@ -141,9 +143,27 @@ class RainRadarApiClient:
         failure = self._failures.get(cache_key)
         if failure and failure[0] > now:
             raise failure[1]
+        if (not_before := self._not_before.get(cache_key)) and not_before > now:
+            if cached:
+                return cached.payload, replace(cached.metadata, from_cache=True)
+            error = RainRadarApiTemporaryError(
+                "Waiting for the permitted provider request time",
+                reason="scheduled_refresh",
+            )
+            error.next_retry = not_before
+            raise error
 
         async def run() -> tuple:
             self.last_attempt = datetime.now(UTC)
+            if minimum_interval:
+                self._not_before = {
+                    key: value
+                    for key, value in self._not_before.items()
+                    if value > self.last_attempt
+                }
+                self._not_before[cache_key] = self.last_attempt + timedelta(
+                    seconds=minimum_interval + random.uniform(1, 60)
+                )
             try:
                 result = await fetch()
             except RainRadarApiError as err:
@@ -151,7 +171,12 @@ class RainRadarApiClient:
                 count = failure[2] + 1 if failure else 1
                 delay = min(900, 30 * 2 ** min(count - 1, 5)) * random.uniform(1, 1.2)
                 delay = max(delay, getattr(err, "retry_after", None) or 0)
-                err.next_retry = datetime.now(UTC) + timedelta(seconds=delay)
+                err.next_retry = max(
+                    datetime.now(UTC) + timedelta(seconds=delay),
+                    self._not_before.get(cache_key, datetime.now(UTC)),
+                )
+                if minimum_interval:
+                    self._not_before[cache_key] = err.next_retry
                 self._failures[cache_key] = (err.next_retry, err, count)
                 self._failures.move_to_end(cache_key)
                 while len(self._failures) > _MAX_CACHE_ENTRIES:
@@ -160,6 +185,10 @@ class RainRadarApiClient:
             else:
                 self._failures.pop(cache_key, None)
                 self.last_success = datetime.now(UTC)
+                if minimum_interval and result[1].expires_at:
+                    self._not_before[cache_key] = max(
+                        self._not_before[cache_key], result[1].expires_at
+                    )
                 return result
             finally:
                 self._inflight.pop(cache_key, None)
@@ -172,8 +201,18 @@ class RainRadarApiClient:
 
     async def async_get_json(self, cache_key: str, url: str, **kwargs) -> tuple:
         """Fetch JSON respecting freshness, concurrent consumers, and retry delays."""
-        return await self._async_request(
-            cache_key, lambda: self._async_fetch_json(cache_key, url, **kwargs)
+        minimum_interval = kwargs.pop("minimum_interval", 0)
+        client = self
+        if minimum_interval:
+            # Product caches and request gates survive entry reloads and cannot
+            # be evicted by radar images. The normalized request identifies a point.
+            shared = self.hass.data.setdefault("rain_radar_scheduled_json", {})
+            client = shared.setdefault(url, self.__class__(self.hass, ""))
+            cache_key = json.dumps([url, kwargs.get("params")], sort_keys=True)
+        return await client._async_request(
+            cache_key,
+            lambda: client._async_fetch_json(cache_key, url, **kwargs),
+            minimum_interval=minimum_interval,
         )
 
     async def async_get_bytes(self, cache_key: str, url: str, **kwargs) -> tuple:
@@ -189,7 +228,7 @@ class RainRadarApiClient:
         *,
         params: dict[str, Any] | None = None,
         request_timeout: int = 15,
-        auth_required: bool = True,
+        auth_required: bool = False,
         default_cache_ttl: int = 0,
     ) -> tuple[dict[str, Any] | list[Any], CacheMetadata]:
         """Fetch JSON and reuse cached payload on 304 responses."""
@@ -203,13 +242,13 @@ class RainRadarApiClient:
                     if response.status == 304:
                         if cached is None:
                             raise RainRadarApiError(
-                                f"{url} returned 304 without cached data",
+                                "Provider returned 304 without cached data",
                                 status_code=304,
                                 reason="invalid_response",
                             )
                         if not isinstance(cached.payload, (dict, list)):
                             raise RainRadarApiError(
-                                f"{url} returned cached non-JSON data",
+                                "Provider returned cached non-JSON data",
                                 status_code=304,
                                 reason="invalid_response",
                             )
@@ -224,15 +263,15 @@ class RainRadarApiClient:
                     )
                     try:
                         payload = await response.json()
-                    except (ContentTypeError, ValueError) as err:
+                    except (ContentTypeError, ValueError):
                         raise RainRadarApiTemporaryError(
-                            f"Invalid JSON response from {url}",
+                            "Invalid JSON response from provider",
                             status_code=response.status,
                             reason="invalid_response",
                             retry_after=_parse_retry_after(
                                 response.headers.get("Retry-After")
                             ),
-                        ) from err
+                        ) from None
                     metadata = _cache_metadata_from_response(response)
                     if metadata.expires_at is None and default_cache_ttl:
                         metadata = replace(
@@ -240,14 +279,14 @@ class RainRadarApiClient:
                             expires_at=metadata.fetched_at
                             + timedelta(seconds=default_cache_ttl),
                         )
-        except TimeoutError as err:
+        except TimeoutError:
             raise RainRadarApiTemporaryError(
-                f"Timed out fetching {url}", reason="timeout"
-            ) from err
-        except ClientError as err:
+                "Timed out fetching provider data", reason="timeout"
+            ) from None
+        except ClientError:
             raise RainRadarApiTemporaryError(
-                f"Error fetching {url}: {err}", reason="network"
-            ) from err
+                "Error fetching provider data", reason="network"
+            ) from None
 
         self._store_cache(cache_key, _CachedResponse(payload, metadata))
         return payload, metadata
@@ -273,13 +312,13 @@ class RainRadarApiClient:
                     if response.status == 304:
                         if cached is None:
                             raise RainRadarApiError(
-                                f"{url} returned 304 without cached data",
+                                "Provider returned 304 without cached data",
                                 status_code=304,
                                 reason="invalid_response",
                             )
                         if not isinstance(cached.payload, bytes):
                             raise RainRadarApiError(
-                                f"{url} returned cached non-binary data",
+                                "Provider returned cached non-binary data",
                                 status_code=304,
                                 reason="invalid_response",
                             )
@@ -306,14 +345,14 @@ class RainRadarApiClient:
                     content_type = response.headers.get(
                         "Content-Type", "application/octet-stream"
                     ).split(";", 1)[0]
-        except TimeoutError as err:
+        except TimeoutError:
             raise RainRadarApiTemporaryError(
-                f"Timed out fetching {url}", reason="timeout"
-            ) from err
-        except ClientError as err:
+                "Timed out fetching provider data", reason="timeout"
+            ) from None
+        except ClientError:
             raise RainRadarApiTemporaryError(
-                f"Error fetching {url}: {err}", reason="network"
-            ) from err
+                "Error fetching provider data", reason="network"
+            ) from None
 
         self._store_cache(cache_key, _CachedResponse(payload, metadata, content_type))
         return payload, metadata, content_type
@@ -333,33 +372,31 @@ class RainRadarApiClient:
         response: ClientResponse,
         url: str,
         *,
-        auth_required: bool = True,
+        auth_required: bool = False,
     ) -> None:
         if response.status == 200:
             return
 
         text = await response.text()
-        body = text[:300]
         if response.status in (401, 403):
             if not auth_required:
-                raise RainRadarApiRateLimitedError(
-                    f"Provider rejected the keyless request for {url}: "
-                    f"HTTP {response.status}",
+                raise RainRadarApiTemporaryError(
+                    f"Provider rejected the keyless request: HTTP {response.status}",
                     retry_after=_parse_retry_after(response.headers.get("Retry-After")),
                     status_code=response.status,
                     reason="request_rejected",
                 )
             raise RainRadarApiAuthError(
-                f"Provider rejected the request for {url}: HTTP {response.status}",
+                f"Provider rejected the request: HTTP {response.status}",
                 status_code=response.status,
                 reason="request_rejected",
             )
         if response.status == 429:
             reason = _rate_limit_reason(text)
             message = (
-                f"Provider temporarily busy for {url}: HTTP 429"
+                "Provider temporarily busy: HTTP 429"
                 if reason == "server_busy"
-                else f"Provider rate limited the request for {url}"
+                else "Provider rate limited the request"
             )
             raise RainRadarApiRateLimitedError(
                 message,
@@ -369,28 +406,36 @@ class RainRadarApiClient:
             )
         if response.status in (408, 425) or 500 <= response.status < 600:
             _LOGGER.debug(
-                "Provider request temporarily failed: url=%s status=%s body=%s",
-                url,
+                "Provider request temporarily failed: status=%s",
                 response.status,
-                body,
             )
             raise RainRadarApiTemporaryError(
-                f"Provider temporarily unavailable for {url}: HTTP {response.status}",
+                f"Provider temporarily unavailable: HTTP {response.status}",
                 status_code=response.status,
                 reason="server_error" if response.status >= 500 else "http_error",
                 retry_after=_parse_retry_after(response.headers.get("Retry-After")),
             )
 
         _LOGGER.debug(
-            "Provider request failed: url=%s status=%s body=%s",
-            url,
+            "Provider request failed: status=%s",
             response.status,
-            body,
         )
         raise RainRadarApiError(
-            f"Provider returned HTTP {response.status}: {body}",
+            f"Provider returned HTTP {response.status}",
             status_code=response.status,
-            reason="http_error",
+            reason="outside_coverage"
+            if response.status in (400, 404)
+            and any(
+                phrase in text.lower()
+                for phrase in (
+                    "outside coverage",
+                    "outside the coverage",
+                    "outside the geographical",
+                    "outside the domain",
+                    "out of bounds",
+                )
+            )
+            else "http_error",
         )
 
 

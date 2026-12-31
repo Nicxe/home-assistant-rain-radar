@@ -148,7 +148,9 @@ class RegnradarProvider:
                 default_cache_ttl=60,
             )
         except RainRadarApiError as err:
-            _LOGGER.debug("Unable to fetch Regnradar frame metadata: %s", err)
+            _LOGGER.debug(
+                "Unable to fetch Regnradar frame metadata: %s", type(err).__name__
+            )
             self.radar_error_reason = err.reason or "request_failed"
             self.radar_last_error = type(err).__name__
             self.radar_next_retry = err.next_retry
@@ -307,7 +309,11 @@ def _frame_id_for(
     url: str,
 ) -> str:
     if frame_time is not None:
-        suffix = frame_time.strftime("%Y%m%dT%H%M%SZ")
+        suffix = (
+            frame_time.strftime("%Y%m%dT%H%M%SZ")
+            + "-"
+            + hashlib.sha256(url.encode()).hexdigest()[:12]
+        )
     else:
         suffix = hashlib.sha1(url.encode()).hexdigest()[:12]
     return f"regnradar-{area}-{frame_type}-{suffix}"

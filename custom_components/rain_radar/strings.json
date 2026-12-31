@@ -16,7 +16,7 @@
           "rain_risk_horizon_hours": "Rain risk horizon"
         },
         "data_description": {
-          "rain_threshold": "Minimum precipitation intensity in mm/h that counts as rain. This controls raining now, rain soon, and arrival calculations.",
+          "rain_threshold": "Minimum precipitation intensity in mm/h that counts as rain. This controls raining now, rain soon, and arrival calculations. A threshold of 0 means any strictly positive precipitation; 0 mm/h remains dry.",
           "rain_soon_window": "How far ahead, in minutes, Rain Radar should look before turning on the rain soon binary sensor.",
           "sample_radius_m": "Area around the configured location that forecast providers may use when sampling rain data. MET Norway, SMHI, and DMI currently use point/grid-point forecasts, so this is reserved for future provider improvements.",
           "forecast_provider": "Provider used for rain arrival, rain soon, and rain risk sensors. Radar imagery is fetched through Regnradar.",
@@ -62,7 +62,7 @@
           "rain_risk_horizon_hours": "Rain risk horizon"
         },
         "data_description": {
-          "rain_threshold": "Minimum precipitation intensity in mm/h that counts as rain. This controls raining now, rain soon, and arrival calculations.",
+          "rain_threshold": "Minimum precipitation intensity in mm/h that counts as rain. This controls raining now, rain soon, and arrival calculations. A threshold of 0 means any strictly positive precipitation; 0 mm/h remains dry.",
           "rain_soon_window": "How far ahead, in minutes, Rain Radar should look before turning on the rain soon binary sensor.",
           "sample_radius_m": "Area around the configured location that forecast providers may use when sampling rain data. MET Norway, SMHI, and DMI currently use point/grid-point forecasts, so this is reserved for future provider improvements.",
           "forecast_provider": "Provider used for rain arrival, rain soon, and rain risk sensors. Radar imagery is fetched through Regnradar.",

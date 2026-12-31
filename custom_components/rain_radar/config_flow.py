@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from homeassistant import config_entries
@@ -102,7 +103,7 @@ def _validate_input(user_input: dict[str, Any]) -> dict[str, str]:
     except KeyError, TypeError, ValueError:
         errors[CONF_RAIN_THRESHOLD] = "invalid_rain_threshold"
     else:
-        if rain_threshold < 0:
+        if not math.isfinite(rain_threshold) or rain_threshold < 0:
             errors[CONF_RAIN_THRESHOLD] = "invalid_rain_threshold"
 
     try:

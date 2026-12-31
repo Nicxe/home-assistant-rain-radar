@@ -145,7 +145,9 @@ async def test_regnradar_parses_nordic_coverage_frames() -> None:
     assert frames.bounds.west == pytest.approx(-8.03410177882381)
     assert frames.image_size.width == 2392
     assert frames.image_size.height == 2265
-    assert frames.frames[0].frame_id == "regnradar-nordic-obs-20260629T040000Z"
+    assert frames.frames[0].frame_id.startswith(
+        "regnradar-nordic-obs-20260629T040000Z-"
+    )
     assert frames.frames[0].source_url == "https://api.regnradar.se/radar/file/a.png"
     assert frames.frames[1].frame_type == "fcst"
     assert frames.frames[1].label == "06:05"
@@ -173,7 +175,9 @@ async def test_regnradar_selects_configured_area() -> None:
     assert frames.bounds is not None
     assert frames.bounds.south == pytest.approx(53.6813981284917)
     assert frames.bounds.east == pytest.approx(29.7811924432583)
-    assert frames.frames[0].frame_id == "regnradar-sweden-obs-20260629T040000Z"
+    assert frames.frames[0].frame_id.startswith(
+        "regnradar-sweden-obs-20260629T040000Z-"
+    )
 
 
 @pytest.mark.asyncio
@@ -363,3 +367,19 @@ async def test_http_revalidation_deadline_does_not_age_fresh_observation():
     )
     assert not frames.is_stale
     assert provider.radar_last_success == now
+
+
+def test_revised_image_at_same_valid_time_has_separate_cache_identity():
+    from custom_components.rain_radar.providers.regnradar import _frame_id_for
+
+    time = datetime(2026, 12, 31, tzinfo=UTC)
+    first = _frame_id_for(
+        "nordic", "fcst", time, "https://api.regnradar.se/radar/file/first.png"
+    )
+    revised = _frame_id_for(
+        "nordic", "fcst", time, "https://api.regnradar.se/radar/file/revised.png"
+    )
+    assert first != revised
+    assert first == _frame_id_for(
+        "nordic", "fcst", time, "https://api.regnradar.se/radar/file/first.png"
+    )

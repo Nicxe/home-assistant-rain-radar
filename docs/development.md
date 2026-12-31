@@ -35,3 +35,9 @@ Do not edit Home Assistant `.storage` files directly.
 For the local development workflow used here, author changes in `/Volumes/config/custom_components/rain_radar`, synchronize the bundled card immediately to `/Volumes/config/www/rain-radar-card.js`, and then copy the validated integration tree to this repository. Inspect initial differences before copying. Do not run the repository-to-HA script over newer development work.
 
 The declared minimum is Home Assistant 2026.3.0, the first release using Python 3.14. Verify against that version in an isolated environment as well as the running development instance when changing compatibility requirements. The system Python test installation may contain an older Home Assistant version and alone does not verify this minimum.
+
+For the December 2026 P1 maintenance verification, local tests use a separate
+`.venv-p1` with Python 3.14.11, `pytest-homeassistant==2026.12.4` and
+`ruff==0.14.11`. This matches HAdev Core 2026.12.4 without running older Core
+versions on macOS. The repository's existing CI/test dependency pin is unchanged.
+No Bluetooth override is needed for this isolated environment.

@@ -9,6 +9,7 @@ from homeassistant.components.http import HomeAssistantView
 from homeassistant.components.http.auth import async_sign_path
 from homeassistant.core import HomeAssistant
 
+from .api import RainRadarApiError
 from .const import DOMAIN
 
 
@@ -27,7 +28,7 @@ class RainRadarFramesView(HomeAssistantView):
             return self.json({"error": "Entry not found"}, status_code=404)
 
         runtime = getattr(entry, "runtime_data", None)
-        if runtime is None:
+        if runtime is None or not runtime.coordinator.last_update_success:
             return self.json(
                 {"error": "Radar temporarily unavailable"}, status_code=503
             )
@@ -37,7 +38,7 @@ class RainRadarFramesView(HomeAssistantView):
 
         frame_set = data.radar_frames
         frame_types = sorted({frame.frame_type for frame in frame_set.frames})
-        return self.json(
+        response = self.json(
             {
                 "entry_id": entry_id,
                 "radar_status": data.radar_status.as_dict(),
@@ -100,6 +101,8 @@ class RainRadarFramesView(HomeAssistantView):
                 ],
             }
         )
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
 
 class RainRadarFrameImageView(HomeAssistantView):
@@ -117,7 +120,7 @@ class RainRadarFrameImageView(HomeAssistantView):
             return self.json({"error": "Entry not found"}, status_code=404)
 
         runtime = getattr(entry, "runtime_data", None)
-        if runtime is None:
+        if runtime is None or not runtime.coordinator.last_update_success:
             return self.json(
                 {"error": "Radar temporarily unavailable"}, status_code=503
             )
@@ -136,17 +139,24 @@ class RainRadarFrameImageView(HomeAssistantView):
         if frame is None:
             return self.json({"error": "Frame not found"}, status_code=404)
 
-        image, cache, content_type = await runtime.client.async_get_bytes(
-            frame.image_cache_key,
-            frame.source_url,
-            request_timeout=15,
-            accept=frame.content_type,
-            immutable=frame.time is not None,
-        )
+        try:
+            image, cache, content_type = await runtime.client.async_get_bytes(
+                frame.image_cache_key,
+                frame.source_url,
+                request_timeout=15,
+                accept=frame.content_type,
+                immutable=frame.time is not None,
+            )
+        except RainRadarApiError:
+            return self.json(
+                {"error": "Radar image temporarily unavailable"}, status_code=503
+            )
         return web.Response(
             body=image,
             content_type=content_type,
-            headers=_image_cache_headers(cache.expires_at),
+            headers={"Cache-Control": "no-store"}
+            if cache.no_store
+            else _image_cache_headers(cache.expires_at),
         )
 
 

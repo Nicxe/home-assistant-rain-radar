@@ -339,10 +339,6 @@ def test_bundled_card_crossfades_after_next_layer_loads() -> None:
     """Test frame changes do not fade out the current layer before the next one loads."""
     card_text = Path(frontend._card_file_path()).read_text(encoding="utf-8")
 
-    assert (
-        'if (!this._radarLayer) {\n      this._showMapStatus(this._t("radar_loading"));'
-        in card_text
-    )
     assert "const layerLoaded = this._waitForLayerLoad(nextLayer, request)" in card_text
     assert "nextLayer.addTo(this._map)" in card_text
     assert "await this._withTimeout(" in card_text

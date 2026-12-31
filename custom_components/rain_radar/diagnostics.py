@@ -20,7 +20,7 @@ from .const import (
     DEFAULT_RADAR_PROVIDER,
 )
 
-TO_REDACT = {CONF_CONTACT}
+TO_REDACT = {CONF_CONTACT, CONF_LATITUDE, CONF_LONGITUDE, "title", "name", "unique_id"}
 
 
 async def async_get_config_entry_diagnostics(
@@ -30,12 +30,6 @@ async def async_get_config_entry_diagnostics(
     """Return diagnostics for a config entry."""
     data = dict(entry.data)
     options = dict(entry.options)
-
-    for payload in (data, options):
-        if CONF_LATITUDE in payload:
-            payload[CONF_LATITUDE] = round(float(payload[CONF_LATITUDE]), 2)
-        if CONF_LONGITUDE in payload:
-            payload[CONF_LONGITUDE] = round(float(payload[CONF_LONGITUDE]), 2)
 
     runtime_data = getattr(entry, "runtime_data", None)
     coordinator = runtime_data.coordinator if runtime_data else None

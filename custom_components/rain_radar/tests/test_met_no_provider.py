@@ -11,6 +11,7 @@ import pytest
 from custom_components.rain_radar.providers.met_no import MetNoProvider
 from custom_components.rain_radar.providers.models import (
     CacheMetadata,
+    CoverageStatus,
     Location,
     RainRadarOptions,
 )
@@ -300,3 +301,22 @@ async def test_radar_locations_json_overrides_fallback_bounds() -> None:
     assert frames.bounds.west == 3.0
     assert frames.bounds.north == 72.0
     assert frames.bounds.east == 41.0
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("ok", CoverageStatus.OK),
+        ("temporarily unavailable", CoverageStatus.TEMPORARILY_UNAVAILABLE),
+        ("no coverage", CoverageStatus.OUTSIDE_COVERAGE),
+        (None, CoverageStatus.OK),
+        ({"unexpected": True}, CoverageStatus.UNKNOWN),
+    ],
+)
+def test_structured_radar_coverage(value, expected):
+    from custom_components.rain_radar.providers.met_no import _coverage_from_payload
+
+    assert (
+        _coverage_from_payload({"properties": {"meta": {"radar_coverage": value}}})
+        == expected
+    )

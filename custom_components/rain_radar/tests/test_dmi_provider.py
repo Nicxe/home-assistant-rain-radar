@@ -1050,3 +1050,18 @@ async def test_dmi_is_forecast_only() -> None:
 
     assert frames.frames == []
     assert frames.attribution == "Data from DMI"
+
+
+async def test_structured_outside_coverage_survives_error_redaction():
+    provider = DmiProvider(
+        FakeClient(
+            None,
+            error=RainRadarApiError(
+                "Provider returned HTTP 404", status_code=404, reason="outside_coverage"
+            ),
+        )
+    )
+    forecast = await provider.async_get_precipitation_forecast(
+        Location(55.7, 12.5), _options()
+    )
+    assert forecast.coverage_status == CoverageStatus.OUTSIDE_COVERAGE

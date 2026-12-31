@@ -40,6 +40,7 @@ from .models import (
     RainRiskForecast,
     RainRiskHour,
 )
+from .quality import covered_window, meets_rain_threshold
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -339,16 +340,22 @@ class DmiProvider:
         self._coverage_status = CoverageStatus.OK
         now = self._now()
         current = _current_precipitation(samples, now)
-        rain_now = None if current is None else current >= options.rain_threshold
+        rain_now = (
+            None
+            if current is None
+            else meets_rain_threshold(current, options.rain_threshold)
+        )
         rain_arrival = (
             0
             if rain_now is True
             else _arrival_minutes(samples, options.rain_threshold, now)
         )
         rain_soon = None
-        if (
-            rain_arrival is not None
-            and rain_arrival <= options.rain_soon_window_minutes
+        if rain_now is True or any(
+            sample.end_time > now
+            and sample.time < now + timedelta(minutes=options.rain_soon_window_minutes)
+            and meets_rain_threshold(sample.precipitation_rate, options.rain_threshold)
+            for sample in samples
         ):
             rain_soon = True
         elif _covers_period(
@@ -425,7 +432,19 @@ class DmiProvider:
         complete = _covers_period(
             samples, now, now + timedelta(hours=options.rain_risk_horizon_hours)
         )
+        covered_from, covered_until = covered_window(
+            [
+                (hour.interval_start, hour.interval_end)
+                for hour in hourly
+                if hour.probability is not None
+                and hour.interval_start is not None
+                and hour.interval_end is not None
+            ],
+            now,
+        )
         return RainRiskForecast(
+            covered_from=covered_from,
+            covered_until=covered_until,
             max_probability=max_probability,
             hourly=hourly,
             updated_at=cache.fetched_at,
@@ -985,7 +1004,7 @@ def _resolution_minutes(samples: list[_DmiSample]) -> int | None:
 
 def _threshold_probability(sample: _DmiSample, rain_threshold: float) -> int:
     """Compare like units: interval mean mm/h against the configured mm/h."""
-    return 100 if sample.precipitation_rate >= rain_threshold else 0
+    return 100 if meets_rain_threshold(sample.precipitation_rate, rain_threshold) else 0
 
 
 def _current_precipitation(
@@ -1011,7 +1030,7 @@ def _arrival_minutes(
     for sample in samples:
         if sample.time <= now:
             continue
-        if sample.precipitation_rate < rain_threshold:
+        if not meets_rain_threshold(sample.precipitation_rate, rain_threshold):
             continue
         return max(0, round((sample.time - now).total_seconds() / 60))
     return None
@@ -1064,6 +1083,8 @@ def _precipitation_type_label(value: Any) -> str | None:
 
 
 def _is_outside_coverage_error(err: RainRadarApiError) -> bool:
+    if err.reason == "outside_coverage":
+        return True
     # A missing endpoint/model or invalid query is not evidence of map coverage.
     message = str(err).lower()
     return (

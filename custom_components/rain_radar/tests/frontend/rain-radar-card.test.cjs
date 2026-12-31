@@ -596,3 +596,64 @@ test('destroying the map cancels an active radar fade and removes all contributi
   assert.equal(animationFrames.size, 0); assert.equal(card._radarBlendLayers.size, 0);
   assert.equal(first.removed, true); assert.equal(next.removed, true);
 });
+
+test('offline location switch removes the old location, frames and displayed image immediately', async () => {
+  const { card } = environment();
+  card.hass = hass(async () => payload()); await settle();
+  card._displayedFrame = card._context().activeFrame;
+  card.hass = { ...card._hass, connected: false };
+  card.setConfig({ entity: 'binary_sensor.b_rain_soon' });
+  assert.equal(card._frames.length, 0);
+  assert.equal(card._location, null);
+  assert.equal(card._displayedFrame, null);
+});
+
+test('zero threshold and arithmetic noise use the same arrival rules as entities', () => {
+  const { helpers } = environment();
+  const precipitation = (rate) => ({ attributes: { forecast_samples: [{ time: '2026-09-06T09:00:00Z', interval_start: '2026-09-06T08:00:00Z', interval_end: '2026-09-06T09:00:00Z', precipitation_rate: rate }] } });
+  assert.equal(helpers.arrivalMinutesFromForecastSamples(precipitation(0), 0), null);
+  assert.equal(helpers.arrivalMinutesFromForecastSamples(precipitation(0.3 - 0.2), 0.1), 0);
+  assert.equal(helpers.arrivalMinutesFromForecastSamples(precipitation(0.099999), 0.1), null);
+});
+
+test('failed forecast image retains the observation type and time with a visible error', async () => {
+  const { card, L, layers, context, showInitial } = overlayEnvironment();
+  card._isMapVisible = () => true;
+  await showInitial();
+  const original = card._displayedFrame;
+  const next = context('new', 'image2');
+  next.activeFrame.kind = 'forecast'; next.activeFrame.time = '2026-09-06T08:40:00Z';
+  const pending = card._syncRadarOverlay(L, next); await settle();
+  card._syncFrameUi(next.activeFrame, next);
+  assert.equal(card._displayedFrame, original);
+  assert.match(card.shadowRoot.querySelector('.timeline-phase').textContent, /Observation/);
+  layers[1].emit('error'); await pending;
+  assert.equal(card._displayedFrame, original);
+  assert.equal(card._imageFailed, true);
+  assert.equal(card._playing, false);
+  assert.match(card.shadowRoot.querySelector('.info-panel strong').textContent, /Observation/);
+  assert.ok(card.shadowRoot.querySelector('.map-status').textContent.length > 0);
+});
+
+test('preparation failure keeps displayed identity and successful retry advances it', async () => {
+  const { card, L, layers, context, showInitial, paint } = overlayEnvironment();
+  await showInitial(); const original = card._displayedFrame;
+  card._prepareOverlayUrl = async () => { throw Error('image unavailable'); };
+  await card._syncRadarOverlay(L, context('new', 'image2'));
+  assert.equal(card._displayedFrame, original); assert.equal(card._imageFailed, true);
+  card._prepareOverlayUrl = async () => ({ url: 'blob:recovered' });
+  const pending = card._syncRadarOverlay(L, context('new', 'image2')); await settle();
+  layers.at(-1).emit('load'); await pending; await paint();
+  assert.equal(card._displayedFrame.id, 'image2'); assert.equal(card._imageFailed, false);
+});
+
+test('a revised forecast file preserves selection by valid time and kind', async () => {
+  const { card } = environment();
+  card.hass = hass(async () => payload()); await settle();
+  card._activeFrame = 1;
+  const revised = payload(); revised.frames[1].id = 'revised'; revised.frames[1].image_url = '/signed/revised';
+  card._hass.callApi = async () => revised;
+  await card._loadFrames('a');
+  assert.equal(card._activeFrame, 1);
+  assert.equal(card._context().activeFrame.id, 'revised');
+});
