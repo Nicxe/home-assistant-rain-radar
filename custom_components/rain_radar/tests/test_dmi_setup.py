@@ -207,3 +207,59 @@ async def test_dmi_busy_entry_keeps_radar_and_backoff_across_reload(
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.NOT_LOADED
+
+
+async def test_radar_shares_only_public_data_and_releases_last_consumer(
+    hass, monkeypatch
+):
+    """Two active entries share images and metadata, not point clients."""
+    _mock_http_clients(monkeypatch)
+    first, second = _entry(), _entry()
+    for entry in (first, second):
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+    one, two = first.runtime_data, second.runtime_data
+    assert one.client is two.client
+    assert one.provider.client is two.provider.client
+    assert one.provider.client is not one.client
+    assert (
+        one.provider.forecast_provider.client
+        is not two.provider.forecast_provider.client
+    )
+    assert one.provider.forecast_provider.client is not one.provider.client
+    assert await hass.config_entries.async_unload(first.entry_id)
+    assert await hass.config_entries.async_setup(first.entry_id)
+    assert first.runtime_data.client is two.client
+    assert await hass.config_entries.async_unload(first.entry_id)
+    await two.coordinator.async_refresh()
+    assert two.coordinator.last_update_success
+    assert await hass.config_entries.async_unload(second.entry_id)
+    assert await hass.config_entries.async_setup(second.entry_id)
+    assert second.runtime_data.client is not two.client
+    assert second.runtime_data.provider.client is not two.provider.client
+    assert await hass.config_entries.async_unload(second.entry_id)
+
+
+async def test_rapid_reloads_release_previous_radar_clients(hass, monkeypatch):
+    """Weak references track retained clients, independently of process RSS."""
+    import gc
+    import weakref
+
+    _mock_http_clients(monkeypatch)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    previous = []
+    for _ in range(12):
+        previous.extend(
+            [
+                weakref.ref(entry.runtime_data.client),
+                weakref.ref(entry.runtime_data.provider.client),
+            ]
+        )
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+    await hass.async_add_executor_job(gc.collect)
+    assert not any(ref() is not None for ref in previous)
+    assert entry.runtime_data.coordinator.last_update_success
+    assert await hass.config_entries.async_unload(entry.entry_id)

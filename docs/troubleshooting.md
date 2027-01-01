@@ -6,6 +6,19 @@ Restart Home Assistant and reload the browser once. Rain Radar registers `/local
 
 If the resource is missing, confirm that the integration is loaded and that `rain-radar-card.js` exists in `config/www/`.
 
+## Sensors Work but the Map or Timeline Is Missing
+
+The map and timeline use a location's coordinates and status across multiple
+sensors. For accounts with restricted entity access, Home Assistant must allow
+reading every enabled Rain Radar entity for that location. A shared dashboard or
+access to one sensor alone does not grant access to the full location. Hiding
+the marker only changes the display.
+
+Check the account's intended access with the administrator. To display just the
+sensor information an account can already read, set both `show_map: false` and
+`show_timeline: false`. There is no need to recreate the integration or rename
+entities. Do not share signed image links.
+
 ## Entities Are Unavailable
 
 Check that the configured location is inside the selected forecast provider coverage. MET Norway and SMHI do not cover every coordinate, and Rain Radar marks unsupported locations as outside coverage when the provider reports that state.

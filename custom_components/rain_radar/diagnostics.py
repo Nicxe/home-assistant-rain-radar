@@ -49,6 +49,17 @@ async def async_get_config_entry_diagnostics(
                 "data": data,
                 "options": options,
             },
+            "http": {
+                "radar_metadata": getattr(
+                    getattr(runtime_provider, "client", None), "response_stats", None
+                ),
+                "radar_images": getattr(
+                    getattr(runtime_data, "client", None), "response_stats", None
+                ),
+                "entry_forecast": getattr(
+                    getattr(forecast_provider, "client", None), "response_stats", None
+                ),
+            },
             "provider": {
                 "id": coordinator_data.provider_status.provider_id
                 if coordinator_data

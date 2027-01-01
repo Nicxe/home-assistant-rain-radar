@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from copy import copy
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 import math
@@ -70,7 +71,9 @@ class SmhiProvider:
         """Initialize provider."""
         self.client = client
         self._coverage_status = CoverageStatus.UNKNOWN
-        self._forecast_lock = asyncio.Lock()
+        self._inflight: dict[
+            str, asyncio.Task[tuple[dict[str, Any] | None, CacheMetadata]]
+        ] = {}
         self._forecast_cache: _SmhiForecastCache | None = None
         self._forecast_error: tuple[str, datetime, RainRadarApiError] | None = None
 
@@ -185,52 +188,72 @@ class SmhiProvider:
         if cached := self._fresh_cache(cache_key):
             return cached.payload, cached.cache
 
-        async with self._forecast_lock:
-            if cached := self._fresh_cache(cache_key):
-                return cached.payload, cached.cache
+        # Share the current response even when it must not be cached.
+        task = self._inflight.get(cache_key)
+        if task is None:
 
-            if self._forecast_error is not None:
-                failed_key, retry_at, error = self._forecast_error
-                if failed_key == cache_key and datetime.now(UTC) < retry_at:
-                    if _is_outside_coverage_error(error):
-                        return None, CacheMetadata()
-                    raise error
-            try:
-                payload, cache = await self.client.async_get_json(
-                    cache_key,
-                    SMHI_FORECAST_URL_TEMPLATE.format(
-                        longitude=round(location.longitude, 6),
-                        latitude=round(location.latitude, 6),
-                    ),
-                    default_cache_ttl=15 * 60,
-                    params={
-                        "timeseries": _timeseries_count(options),
-                        "parameters": SMHI_FORECAST_PARAMETERS,
-                    },
+            async def fetch() -> tuple[dict[str, Any] | None, CacheMetadata]:
+                try:
+                    return await self._async_fetch_forecast(
+                        cache_key, location, options
+                    )
+                finally:
+                    self._inflight.pop(cache_key, None)
+
+            if hass := getattr(self.client, "hass", None):
+                task = hass.async_create_background_task(
+                    fetch(), "Rain Radar SMHI forecast", eager_start=False
                 )
-            except RainRadarApiError as err:
-                self._forecast_error = (
-                    cache_key,
-                    err.next_retry or datetime.now(UTC) + timedelta(minutes=1),
-                    err,
-                )
-                if _is_outside_coverage_error(err):
-                    self._coverage_status = CoverageStatus.OUTSIDE_COVERAGE
+            else:
+                task = asyncio.create_task(fetch())
+            self._inflight[cache_key] = task
+        return await asyncio.shield(task)
+
+    async def _async_fetch_forecast(
+        self, cache_key: str, location: Location, options: RainRadarOptions
+    ) -> tuple[dict[str, Any] | None, CacheMetadata]:
+        if self._forecast_error is not None:
+            failed_key, retry_at, error = self._forecast_error
+            if failed_key == cache_key and datetime.now(UTC) < retry_at:
+                if _is_outside_coverage_error(error):
                     return None, CacheMetadata()
-                self._coverage_status = CoverageStatus.TEMPORARILY_UNAVAILABLE
-                raise
-
-            self._forecast_error = None
-            if not isinstance(payload, dict):
-                self._coverage_status = CoverageStatus.UNKNOWN
-                return None, cache
-
-            self._forecast_cache = (
-                None
-                if cache.no_store
-                else _SmhiForecastCache(cache_key, payload, cache)
+                raise copy(error)
+        try:
+            payload, cache = await self.client.async_get_json(
+                cache_key,
+                SMHI_FORECAST_URL_TEMPLATE.format(
+                    longitude=round(location.longitude, 6),
+                    latitude=round(location.latitude, 6),
+                ),
+                default_cache_ttl=15 * 60,
+                params={
+                    "timeseries": _timeseries_count(options),
+                    "parameters": SMHI_FORECAST_PARAMETERS,
+                },
             )
-            return payload, cache
+        except RainRadarApiError as err:
+            self._forecast_error = (
+                cache_key,
+                err.next_retry or datetime.now(UTC) + timedelta(minutes=1),
+                copy(err),
+            )
+            if _is_outside_coverage_error(err):
+                self._coverage_status = CoverageStatus.OUTSIDE_COVERAGE
+                return None, CacheMetadata()
+            self._coverage_status = CoverageStatus.TEMPORARILY_UNAVAILABLE
+            raise
+
+        self._forecast_error = None
+        if not isinstance(payload, dict):
+            self._coverage_status = CoverageStatus.UNKNOWN
+            return None, cache
+
+        self._forecast_cache = (
+            None
+            if cache.no_store or cache.no_cache
+            else _SmhiForecastCache(cache_key, payload, cache)
+        )
+        return payload, cache
 
     def _fresh_cache(self, cache_key: str) -> _SmhiForecastCache | None:
         """Return a usable in-provider forecast cache entry."""

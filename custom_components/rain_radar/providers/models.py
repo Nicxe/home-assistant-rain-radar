@@ -55,6 +55,7 @@ class CacheMetadata:
     last_modified: str | None = None
     from_cache: bool = False
     no_store: bool = False
+    no_cache: bool = False
 
 
 @dataclass(frozen=True, slots=True)

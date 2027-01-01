@@ -122,6 +122,9 @@ class _DmiRequestManager:
 
     def store(self, cached: _DmiForecastCache) -> None:
         """Store a bounded shared cache entry."""
+        if cached.cache.no_store or cached.cache.no_cache:
+            self._cache.pop(cached.request_key, None)
+            return
         self._cache[cached.request_key] = cached
         self._cache.move_to_end(cached.request_key)
         while len(self._cache) > _MAX_SHARED_CACHE_ENTRIES:
@@ -613,6 +616,8 @@ class DmiProvider:
                 etag=cache.etag,
                 last_modified=cache.last_modified,
                 from_cache=cache.from_cache,
+                no_store=cache.no_store,
+                no_cache=cache.no_cache,
             )
             recovered_local_error = self._local_request_error() is not None
             self._request_manager.store(
@@ -1107,13 +1112,7 @@ def _cache_age(cache: CacheMetadata, now: datetime) -> timedelta:
 
 def _cached_metadata(cache: CacheMetadata) -> CacheMetadata:
     """Mark provider data as served from the shared local cache."""
-    return CacheMetadata(
-        fetched_at=cache.fetched_at,
-        expires_at=cache.expires_at,
-        etag=cache.etag,
-        last_modified=cache.last_modified,
-        from_cache=True,
-    )
+    return replace(cache, from_cache=True)
 
 
 def _request_manager_for(client: RainRadarApiClient) -> _DmiRequestManager:

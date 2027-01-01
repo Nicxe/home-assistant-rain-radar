@@ -5,18 +5,21 @@ from __future__ import annotations
 import asyncio
 from collections import OrderedDict
 from collections.abc import Callable, Coroutine
+from copy import copy
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
+from io import BytesIO
 import json
 import logging
 import math
 import random
 from typing import Any
 
-from aiohttp import ClientError, ClientResponse, ContentTypeError
+from aiohttp import ClientError, ClientResponse
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import aiohttp_client
+from PIL import Image
 
 from .const import (
     MET_NO_LOCATIONFORECAST_COMPLETE_URL,
@@ -27,6 +30,14 @@ from .providers.models import CacheMetadata
 
 _LOGGER = logging.getLogger(__name__)
 _MAX_CACHE_ENTRIES = 256
+_MAX_CACHE_BYTES = 32 * 1024 * 1024
+_MAX_JSON_BYTES = 2 * 1024 * 1024
+_MAX_ERROR_BYTES = 8192
+# The largest regional mosaic is 2392 x 2265 (20.7 MiB as 8-bit RGBA).
+_MAX_IMAGE_BYTES = 24 * 1024 * 1024
+_MAX_IMAGE_PIXELS = 4096 * 4096
+_IMAGE_SLOTS = "rain_radar_image_slots"
+_MAX_IMAGE_REQUESTS = 3
 
 
 class RainRadarApiError(Exception):
@@ -77,6 +88,7 @@ class _CachedResponse:
 
     payload: dict[str, Any] | list[Any] | bytes
     metadata: CacheMetadata
+    size: int
     content_type: str | None = None
 
 
@@ -95,6 +107,17 @@ class RainRadarApiClient:
         self._not_before: dict[str, datetime] = {}
         self.last_attempt: datetime | None = None
         self.last_success: datetime | None = None
+        self.last_response_bytes: int | None = None
+
+    @property
+    def response_stats(self) -> dict[str, int | None]:
+        """Expose counts without request identifiers, coordinates or URLs."""
+        return {
+            "last_body_bytes": self.last_response_bytes,
+            "cached_body_bytes": sum(item.size for item in self._cache.values()),
+            "cached_responses": len(self._cache),
+            "in_flight": len(self._inflight),
+        }
 
     @property
     def contact(self) -> str:
@@ -146,9 +169,9 @@ class RainRadarApiClient:
             return await asyncio.shield(task)
         failure = self._failures.get(cache_key)
         if failure and failure[0] > now:
-            raise failure[1]
+            raise copy(failure[1])
         if (not_before := self._not_before.get(cache_key)) and not_before > now:
-            if cached:
+            if cached and not cached.metadata.no_cache:
                 return cached.payload, replace(cached.metadata, from_cache=True)
             error = RainRadarApiTemporaryError(
                 "Waiting for the permitted provider request time",
@@ -181,7 +204,9 @@ class RainRadarApiClient:
                 )
                 if minimum_interval:
                     self._not_before[cache_key] = err.next_retry
-                self._failures[cache_key] = (err.next_retry, err, count)
+                # Tracebacks retain response buffers. Store only a clean exception
+                # and raise fresh copies while the request is backing off.
+                self._failures[cache_key] = (err.next_retry, copy(err), count)
                 self._failures.move_to_end(cache_key)
                 while len(self._failures) > _MAX_CACHE_ENTRIES:
                     self._failures.popitem(last=False)
@@ -211,7 +236,9 @@ class RainRadarApiClient:
             # Product caches and request gates survive entry reloads and cannot
             # be evicted by radar images. The normalized request identifies a point.
             shared = self.hass.data.setdefault("rain_radar_scheduled_json", {})
-            client = shared.setdefault(url, self.__class__(self.hass, ""))
+            if url not in shared:
+                shared[url] = self.__class__(self.hass, "")
+            client = shared[url]
             cache_key = json.dumps([url, kwargs.get("params")], sort_keys=True)
         return await client._async_request(
             cache_key,
@@ -242,7 +269,9 @@ class RainRadarApiClient:
 
         try:
             async with asyncio.timeout(request_timeout):
-                async with session.get(url, params=params, headers=headers) as response:
+                async with session.get(
+                    url, params=params, headers=headers, allow_redirects=False
+                ) as response:
                     if response.status == 304:
                         if cached is None:
                             raise RainRadarApiError(
@@ -257,25 +286,30 @@ class RainRadarApiClient:
                                 reason="invalid_response",
                             )
                         metadata = _validated_cache_metadata(response, cached.metadata)
-                        self._store_cache(
-                            cache_key, _CachedResponse(cached.payload, metadata)
-                        )
+                        self._store_cache(cache_key, replace(cached, metadata=metadata))
                         return cached.payload, metadata
 
                     await self._raise_for_status(
                         response, url, auth_required=auth_required
                     )
+                    content_type = _media_type(response)
+                    if content_type != "application/json" and not (
+                        content_type.startswith("application/")
+                        and content_type.endswith("+json")
+                    ):
+                        raise _invalid_response(response)
+                    raw = await _read_limited(response, _MAX_JSON_BYTES)
+                    self.last_response_bytes = len(raw)
                     try:
-                        payload = await response.json()
-                    except (ContentTypeError, ValueError):
-                        raise RainRadarApiTemporaryError(
-                            "Invalid JSON response from provider",
-                            status_code=response.status,
-                            reason="invalid_response",
-                            retry_after=_parse_retry_after(
-                                response.headers.get("Retry-After")
-                            ),
-                        ) from None
+                        payload = (
+                            await self.hass.async_add_executor_job(json.loads, raw)
+                            if len(raw) > 128 * 1024
+                            else json.loads(raw)
+                        )
+                    except (ValueError, RecursionError):
+                        raise _invalid_response(response) from None
+                    if not isinstance(payload, (dict, list)):
+                        raise _invalid_response(response)
                     metadata = _cache_metadata_from_response(response)
                     if metadata.expires_at is None and default_cache_ttl:
                         metadata = replace(
@@ -292,7 +326,7 @@ class RainRadarApiClient:
                 "Error fetching provider data", reason="network"
             ) from None
 
-        self._store_cache(cache_key, _CachedResponse(payload, metadata))
+        self._store_cache(cache_key, _CachedResponse(payload, metadata, len(raw)))
         return payload, metadata
 
     async def _async_fetch_bytes(
@@ -310,45 +344,57 @@ class RainRadarApiClient:
         cached = self._cache.get(cache_key)
         headers = self._headers(cache_key, accept=accept)
 
+        slots = self.hass.data.get(_IMAGE_SLOTS)
+        if slots is None:
+            slots = self.hass.data[_IMAGE_SLOTS] = asyncio.Semaphore(
+                _MAX_IMAGE_REQUESTS
+            )
         try:
-            async with asyncio.timeout(request_timeout):
-                async with session.get(url, params=params, headers=headers) as response:
-                    if response.status == 304:
-                        if cached is None:
-                            raise RainRadarApiError(
-                                "Provider returned 304 without cached data",
-                                status_code=304,
-                                reason="invalid_response",
-                            )
-                        if not isinstance(cached.payload, bytes):
-                            raise RainRadarApiError(
-                                "Provider returned cached non-binary data",
-                                status_code=304,
-                                reason="invalid_response",
-                            )
-                        metadata = _validated_cache_metadata(response, cached.metadata)
-                        self._store_cache(
-                            cache_key,
-                            _CachedResponse(
-                                cached.payload, metadata, cached.content_type
-                            ),
+            # Include queue time. In-flight duplicates already share a single task.
+            async with (
+                asyncio.timeout(request_timeout),
+                slots,
+                session.get(
+                    url, params=params, headers=headers, allow_redirects=False
+                ) as response,
+            ):
+                if response.status == 304:
+                    if cached is None:
+                        raise RainRadarApiError(
+                            "Provider returned 304 without cached data",
+                            status_code=304,
+                            reason="invalid_response",
                         )
-                        return (
-                            cached.payload,
-                            metadata,
-                            cached.content_type or "application/octet-stream",
+                    if not isinstance(cached.payload, bytes):
+                        raise RainRadarApiError(
+                            "Provider returned cached non-binary data",
+                            status_code=304,
+                            reason="invalid_response",
                         )
+                    metadata = _validated_cache_metadata(response, cached.metadata)
+                    self._store_cache(
+                        cache_key,
+                        replace(cached, metadata=metadata),
+                    )
+                    return (
+                        cached.payload,
+                        metadata,
+                        cached.content_type or "application/octet-stream",
+                    )
 
-                    await self._raise_for_status(response, url)
-                    payload = await response.read()
-                    metadata = _cache_metadata_from_response(response)
-                    if immutable and metadata.expires_at is None:
-                        metadata = replace(
-                            metadata, expires_at=metadata.fetched_at + timedelta(days=1)
-                        )
-                    content_type = response.headers.get(
-                        "Content-Type", "application/octet-stream"
-                    ).split(";", 1)[0]
+                await self._raise_for_status(response, url)
+                content_type = _media_type(response)
+                if content_type != "image/png":
+                    raise _invalid_response(response)
+                payload = await _read_limited(response, _MAX_IMAGE_BYTES)
+                self.last_response_bytes = len(payload)
+                if not await self.hass.async_add_executor_job(_is_radar_png, payload):
+                    raise _invalid_response(response)
+                metadata = _cache_metadata_from_response(response)
+                if immutable and metadata.expires_at is None:
+                    metadata = replace(
+                        metadata, expires_at=metadata.fetched_at + timedelta(days=1)
+                    )
         except TimeoutError:
             raise RainRadarApiTemporaryError(
                 "Timed out fetching provider data", reason="timeout"
@@ -358,7 +404,9 @@ class RainRadarApiClient:
                 "Error fetching provider data", reason="network"
             ) from None
 
-        self._store_cache(cache_key, _CachedResponse(payload, metadata, content_type))
+        self._store_cache(
+            cache_key, _CachedResponse(payload, metadata, len(payload), content_type)
+        )
         return payload, metadata, content_type
 
     def _store_cache(self, cache_key: str, cached: _CachedResponse) -> None:
@@ -368,8 +416,11 @@ class RainRadarApiClient:
             return
         self._cache[cache_key] = cached
         self._cache.move_to_end(cache_key)
-        while len(self._cache) > _MAX_CACHE_ENTRIES:
-            self._cache.popitem(last=False)
+        # Count decoded HTTP body bytes, not Python object overhead.
+        size = sum(item.size for item in self._cache.values())
+        while len(self._cache) > _MAX_CACHE_ENTRIES or size > _MAX_CACHE_BYTES:
+            _, evicted = self._cache.popitem(last=False)
+            size -= evicted.size
 
     async def _raise_for_status(
         self,
@@ -394,7 +445,12 @@ class RainRadarApiClient:
             # validate its payload. Never discover or select a beta endpoint.
             return
 
-        text = await response.text()
+        text = ""
+        if response.status in (400, 404, 429):
+            # Only these statuses use a provider message for classification.
+            text = (
+                await _read_limited(response, _MAX_ERROR_BYTES, truncate=True)
+            ).decode("utf-8", "replace")
         if response.status in (401, 403):
             if not auth_required:
                 raise RainRadarApiTemporaryError(
@@ -456,11 +512,70 @@ class RainRadarApiClient:
         )
 
 
+def _media_type(response: ClientResponse) -> str:
+    """Ignore parameters, never forward an arbitrary upstream media type."""
+    return response.headers.get("Content-Type", "").partition(";")[0].strip().lower()
+
+
+def _invalid_response(response: ClientResponse) -> RainRadarApiTemporaryError:
+    return RainRadarApiTemporaryError(
+        "Invalid provider response",
+        status_code=response.status,
+        reason="invalid_response",
+        retry_after=_parse_retry_after(response.headers.get("Retry-After")),
+    )
+
+
+async def _read_limited(
+    response: ClientResponse, limit: int, *, truncate: bool = False
+) -> bytes:
+    """Limit bytes after aiohttp decompression, including chunked responses."""
+    body = bytearray()
+    async for chunk in response.content.iter_chunked(min(64 * 1024, limit + 1)):
+        remaining = limit - len(body)
+        if len(chunk) > remaining:
+            if not truncate:
+                raise _invalid_response(response)
+            body.extend(chunk[:remaining])
+            break
+        body.extend(chunk)
+        if truncate and len(body) == limit:
+            break
+    return bytes(body)
+
+
+def _is_radar_png(body: bytes) -> bool:
+    """Check PNG framing and dimensions without decoding pixels on the event loop."""
+    if (
+        not body.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+        or not body.endswith(b"\x00\x00\x00\x00IEND\xaeB\x60\x82")
+        or len(body) < 57
+    ):
+        return False
+    width = int.from_bytes(body[16:20])
+    height = int.from_bytes(body[20:24])
+    if not 0 < width * height <= _MAX_IMAGE_PIXELS:
+        return False
+    try:
+        with Image.open(BytesIO(body), formats=["PNG"]) as image:
+            image.verify()
+    except (
+        OSError,
+        SyntaxError,
+        ValueError,
+        IndexError,
+        OverflowError,
+        Image.DecompressionBombError,
+    ):
+        return False
+    return True
+
+
 def _rate_limit_reason(body: str) -> str:
     """Distinguish DMI's known busy response from other HTTP 429 responses."""
     try:
         payload = json.loads(body)
-    except ValueError:
+    except (ValueError, RecursionError):
         return "rate_limited"
     if (
         isinstance(payload, dict)
@@ -473,14 +588,21 @@ def _rate_limit_reason(body: str) -> str:
 def _cache_metadata_from_response(response: ClientResponse) -> CacheMetadata:
     now = datetime.now(UTC)
     expires_at = _parse_expires(response.headers.get("Expires"))
-    max_age = _parse_cache_control_max_age(response.headers.get("Cache-Control"))
+    directives = ",".join(
+        value
+        for name, value in response.headers.items()
+        if name.lower() == "cache-control"
+    ).lower()
+    max_age = _parse_cache_control_max_age(directives)
     if max_age is not None:
         try:
             age = max(0, int(response.headers.get("Age", "0")))
         except ValueError:
             age = 0
-        expires_at = now + timedelta(seconds=max(0, max_age - age))
-    directives = (response.headers.get("Cache-Control") or "").lower()
+        try:
+            expires_at = now + timedelta(seconds=max(0, max_age - age))
+        except OverflowError:
+            expires_at = None
     if "no-cache" in directives or "no-store" in directives:
         expires_at = now
 
@@ -491,6 +613,7 @@ def _cache_metadata_from_response(response: ClientResponse) -> CacheMetadata:
         last_modified=response.headers.get("Last-Modified"),
         from_cache=False,
         no_store="no-store" in directives,
+        no_cache="no-cache" in directives,
     )
 
 
@@ -500,7 +623,10 @@ def _validated_cache_metadata(
 ) -> CacheMetadata:
     """Merge cache headers after a successful conditional validation."""
     metadata = _cache_metadata_from_response(response)
-    expires_at = metadata.expires_at
+    no_cache = metadata.no_cache or (
+        "Cache-Control" not in response.headers and cached.no_cache
+    )
+    expires_at = metadata.fetched_at if no_cache else metadata.expires_at
     if (
         expires_at is None
         and cached.expires_at is not None
@@ -515,6 +641,7 @@ def _validated_cache_metadata(
         last_modified=metadata.last_modified or cached.last_modified,
         from_cache=True,
         no_store=metadata.no_store or cached.no_store,
+        no_cache=no_cache,
     )
 
 
@@ -523,11 +650,11 @@ def _parse_expires(value: str | None) -> datetime | None:
         return None
     try:
         parsed = parsedate_to_datetime(value)
-    except TypeError, ValueError:
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=UTC)
+        return parsed.astimezone(UTC)
+    except TypeError, ValueError, OverflowError:
         return None
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=UTC)
-    return parsed.astimezone(UTC)
 
 
 def _parse_cache_control_max_age(value: str | None) -> int | None:

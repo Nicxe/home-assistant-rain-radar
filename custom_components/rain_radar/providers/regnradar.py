@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 import hashlib
 import logging
+import re
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -86,10 +87,6 @@ class RegnradarProvider:
         self.radar_next_retry: datetime | None = None
         self.radar_last_attempt: datetime | None = None
         self.radar_last_success: datetime | None = None
-        self._metadata_client = client
-        if isinstance(client, RainRadarApiClient):
-            shared = client.hass.data.setdefault("rain_radar_metadata_clients", {})
-            self._metadata_client = shared.setdefault(client.contact, client)
 
     @property
     def provider_id(self) -> str:
@@ -141,7 +138,7 @@ class RegnradarProvider:
         area = _radar_area(options.radar_area)
         self.radar_last_attempt = datetime.now(UTC)
         try:
-            payload, cache = await self._metadata_client.async_get_json(
+            payload, cache = await self.client.async_get_json(
                 "regnradar_radar",
                 REGNRADAR_RADAR_URL,
                 request_timeout=10,
@@ -233,6 +230,8 @@ def _parse_radar_frames(area: str, payload: dict[str, Any]) -> list[RadarFrame]:
             item.get("time_js")
         )
         frame_type = str(item.get("type") or "obs")
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,48}", frame_type):
+            continue
         frame_id = _frame_id_for(area, frame_type, frame_time, url)
         frames.append(
             RadarFrame(
@@ -268,12 +267,14 @@ def _normalize_image_url(value: Any) -> str | None:
     if not isinstance(value, str):
         return None
     url = f"https:{value}" if value.startswith("//") else value
+    if not url.isprintable() or not url.startswith(
+        "https://api.regnradar.se/radar/file/"
+    ):
+        return None
     split = urlsplit(url)
-    if (
-        split.scheme != "https"
-        or split.netloc != "api.regnradar.se"
-        or not split.path.startswith("/radar/file/")
-        or not split.path.endswith(".png")
+    if split.fragment or not re.fullmatch(
+        r"/radar/file/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*[.]png",
+        split.path,
     ):
         return None
     return url

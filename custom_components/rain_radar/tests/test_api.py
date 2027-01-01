@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import base64
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
+import json
 from typing import ClassVar
 
 from aiohttp import ClientConnectionError, ContentTypeError
@@ -86,6 +88,11 @@ class _TemporaryFailureResponse:
         return "Service Unavailable"
 
 
+PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
+)
+
+
 class _Response:
     """Minimal aiohttp response test double."""
 
@@ -100,26 +107,37 @@ class _Response:
     ) -> None:
         self.status = status
         self.headers = headers or {}
+        image = isinstance(payload, bytes)
+        self.headers.setdefault(
+            "Content-Type", "image/png" if image else "application/json"
+        )
+        if isinstance(json_error, ContentTypeError):
+            self.headers["Content-Type"] = "text/plain"
         self._payload = payload
         self._body = body
         self._json_error = json_error
+        self.content = self
+        self.consumed = 0
+
+    async def iter_chunked(self, size):
+        if self.status >= 400:
+            data = self._body.encode()
+        elif isinstance(self._payload, bytes):
+            data = self._payload
+        elif self._json_error and not isinstance(self._json_error, ContentTypeError):
+            data = b"{"
+        else:
+            data = json.dumps(self._payload).encode()
+        for start in range(0, len(data), size):
+            chunk = data[start : start + size]
+            self.consumed += len(chunk)
+            yield chunk
 
     async def __aenter__(self):
         return self
 
     async def __aexit__(self, exc_type, exc, traceback):
         return False
-
-    async def json(self):
-        if self._json_error is not None:
-            raise self._json_error
-        return self._payload
-
-    async def read(self):
-        return self._payload
-
-    async def text(self) -> str:
-        return self._body
 
 
 class _SequenceSession:
@@ -128,9 +146,11 @@ class _SequenceSession:
     def __init__(self, *responses: _Response) -> None:
         self.responses = list(responses)
         self.request_headers: list[dict[str, str]] = []
+        self.redirects = []
 
     def get(self, *args, **kwargs):
         self.request_headers.append(kwargs.get("headers", {}))
+        self.redirects.append(kwargs.get("allow_redirects", True))
         return self.responses.pop(0)
 
 
@@ -410,12 +430,17 @@ async def test_api_304_retains_request_cache_snapshot(
             client._cache.clear()
             return self
 
-    payload = {"value": 1} if method == "async_get_json" else b"image-data"
+    payload = {"value": 1} if method == "async_get_json" else PNG
     session = _SequenceSession(
         _Response(
             200,
             payload=payload,
-            headers={"ETag": '"forecast-1"', "Content-Type": "image/png"},
+            headers={
+                "ETag": '"forecast-1"',
+                "Content-Type": "image/png"
+                if isinstance(payload, bytes)
+                else "application/json",
+            },
         ),
         _EvictingResponse(304),
     )
@@ -450,7 +475,7 @@ def test_api_error_constructors_remain_backward_compatible() -> None:
 @pytest.mark.parametrize("method", ["async_get_json", "async_get_bytes"])
 async def test_fresh_http_cache_avoids_network(hass, monkeypatch, method):
     """Do not contact providers before advertised expiry."""
-    payload = {"value": 1} if method == "async_get_json" else b"image"
+    payload = {"value": 1} if method == "async_get_json" else PNG
     session = _SequenceSession(
         _Response(200, payload=payload, headers={"Cache-Control": "max-age=3600"})
     )

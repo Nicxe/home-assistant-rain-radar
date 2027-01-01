@@ -84,3 +84,24 @@ keeps its own arrow-key behavior. Map and zoom controls have translated accessib
 names. Verify keyboard interaction, the accessibility tree and enlarged text in
 an actual browser after changes. These checks do not substitute for testing with
 VoiceOver/NVDA or the Home Assistant Companion apps.
+
+## Radar requests and diagnostics
+
+The public radar metadata and image clients are shared while locations are
+loaded. The last unload releases both caches. Point forecasts use separate
+clients. DMI's shared request manager and MET's scheduled requests keep their
+existing backoff across reloads.
+
+The API reads up to 2 MiB of decoded HTTP body for JSON and up to 24 MiB for
+PNG images. Error classification uses at most 8 KiB. Radar images must stay
+within 16,777,216 pixels. PNG structure and checksums are checked in an executor.
+The browser decodes pixels. Provider redirects are rejected. There are at most
+three simultaneous radar downloads per Home Assistant instance, independent of
+forecast requests.
+
+The `http` diagnostics show the last body size, cached body bytes, response count
+and in-flight requests for each of the two radar clients and the entry's forecast
+client. Each HTTP client keeps up to 256 responses and 32 MiB of decoded body
+bytes. These counters exclude Python object overhead, browser memory and
+separately scheduled MET requests. Use them to check for unexpected provider
+changes before adjusting the limits.

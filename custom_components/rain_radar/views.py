@@ -5,12 +5,38 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 from aiohttp import web
+from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.components.http.auth import async_sign_path
+from homeassistant.components.http.const import KEY_HASS_USER
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 
 from .api import RainRadarApiError
 from .const import DOMAIN
+
+
+def _can_read_location(
+    hass: HomeAssistant, request: web.Request, entry_id: str
+) -> bool:
+    """Check the complete location represented by metadata and its signed images."""
+    user = request.get(KEY_HASS_USER)
+    if user is None:
+        return False
+    permissions = user.permissions
+    if permissions.access_all_entities(POLICY_READ):
+        return True
+
+    # Metadata includes the exact point and both product statuses. A single
+    # visible sensor cannot authorize access to a partially restricted location.
+    entities = [
+        entity.entity_id
+        for entity in er.async_entries_for_config_entry(er.async_get(hass), entry_id)
+        if entity.platform == DOMAIN and entity.disabled_by is None
+    ]
+    return bool(entities) and all(
+        permissions.check_entity(entity_id, POLICY_READ) for entity_id in entities
+    )
 
 
 class RainRadarFramesView(HomeAssistantView):
@@ -24,7 +50,11 @@ class RainRadarFramesView(HomeAssistantView):
         """Handle frame metadata requests."""
         hass: HomeAssistant = request.app["hass"]
         entry = hass.config_entries.async_get_entry(entry_id)
-        if entry is None or entry.domain != DOMAIN:
+        if (
+            entry is None
+            or entry.domain != DOMAIN
+            or not _can_read_location(hass, request, entry_id)
+        ):
             return self.json({"error": "Entry not found"}, status_code=404)
 
         runtime = getattr(entry, "runtime_data", None)
@@ -116,7 +146,11 @@ class RainRadarFrameImageView(HomeAssistantView):
         """Handle a radar image request."""
         hass: HomeAssistant = request.app["hass"]
         entry = hass.config_entries.async_get_entry(entry_id)
-        if entry is None or entry.domain != DOMAIN:
+        if (
+            entry is None
+            or entry.domain != DOMAIN
+            or not _can_read_location(hass, request, entry_id)
+        ):
             return self.json({"error": "Entry not found"}, status_code=404)
 
         runtime = getattr(entry, "runtime_data", None)
@@ -147,17 +181,32 @@ class RainRadarFrameImageView(HomeAssistantView):
                 accept=frame.content_type,
                 immutable=frame.time is not None,
             )
-        except RainRadarApiError:
+        except (RainRadarApiError, OSError, ValueError, RuntimeError):
             return self.json(
                 {"error": "Radar image temporarily unavailable"}, status_code=503
             )
-        return web.Response(
-            body=image,
-            content_type=content_type,
-            headers={"Cache-Control": "no-store"}
-            if cache.no_store
-            else _image_cache_headers(cache.expires_at),
-        )
+        # Fetches can outlive an entry reload or a change to the user's grants.
+        if hass.config_entries.async_get_entry(
+            entry_id
+        ) is not entry or not _can_read_location(hass, request, entry_id):
+            return self.json({"error": "Entry not found"}, status_code=404)
+        if (
+            getattr(entry, "runtime_data", None) is not runtime
+            or not runtime.coordinator.last_update_success
+        ):
+            return self.json(
+                {"error": "Radar temporarily unavailable"}, status_code=503
+            )
+        if cache.no_store or not request[KEY_HASS_USER].permissions.access_all_entities(
+            POLICY_READ
+        ):
+            headers = {"Cache-Control": "no-store"}
+        elif cache.no_cache:
+            headers = {"Cache-Control": "private, no-cache"}
+        else:
+            headers = _image_cache_headers(cache.expires_at)
+        headers["X-Content-Type-Options"] = "nosniff"
+        return web.Response(body=image, content_type=content_type, headers=headers)
 
 
 def _bounds_json(bounds):
@@ -177,7 +226,7 @@ def _image_cache_headers(expires_at: datetime | None) -> dict[str, str]:
     """Build conservative cache headers for proxied radar images."""
     if expires_at is None:
         return {"Cache-Control": "private, max-age=60"}
-    max_age = max(0, round((expires_at - datetime.now(UTC)).total_seconds()))
+    max_age = min(600, max(0, int((expires_at - datetime.now(UTC)).total_seconds())))
     return {"Cache-Control": f"private, max-age={max_age}"}
 
 

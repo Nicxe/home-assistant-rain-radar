@@ -181,3 +181,43 @@ async def test_smhi_outside_coverage_returns_empty_forecast() -> None:
     assert forecast.coverage_status == CoverageStatus.OUTSIDE_COVERAGE
     assert forecast.samples == []
     assert risk.max_probability is None
+
+
+@pytest.mark.parametrize("directive", ["no-store", "no-cache"])
+async def test_two_smhi_consumers_share_one_validation_per_update(
+    hass, monkeypatch, directive
+):
+    """Neither the provider nor the HTTP client may serve an unvalidated forecast."""
+    from custom_components.rain_radar import api
+
+    from .test_api import _Response, _SequenceSession
+
+    session = _SequenceSession(
+        *[
+            _Response(
+                200,
+                payload=_payload(),
+                headers={"Cache-Control": directive, "ETag": "sample"},
+            )
+            for _ in range(4)
+        ]
+    )
+    monkeypatch.setattr(
+        api.aiohttp_client, "async_get_clientsession", lambda hass: session
+    )
+    client = api.RainRadarApiClient(hass, "")
+    provider = SmhiProvider(client)
+    location = Location(59, 18)
+    for count in [1, 2]:
+        point, risk = await asyncio.gather(
+            provider.async_get_precipitation_forecast(location, _options()),
+            provider.async_get_rain_risk(location, _options()),
+        )
+        assert point.rain_soon
+        assert risk.max_probability == 75
+        assert len(session.request_headers) == count
+    if directive == "no-store":
+        assert not client._cache
+        assert "If-None-Match" not in session.request_headers[1]
+    else:
+        assert session.request_headers[1]["If-None-Match"] == "sample"

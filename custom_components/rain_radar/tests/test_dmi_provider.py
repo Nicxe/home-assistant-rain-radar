@@ -1065,3 +1065,31 @@ async def test_structured_outside_coverage_survives_error_redaction():
         Location(55.7, 12.5), _options()
     )
     assert forecast.coverage_status == CoverageStatus.OUTSIDE_COVERAGE
+
+
+async def test_no_store_is_shared_only_by_current_consumers():
+    """Never use a no-store response as the next forecast or error fallback."""
+    now = datetime.now(UTC)
+    clock = MutableClock(now)
+    client = FakeClient(_payload(now, forecast_hours=24))
+    provider = DmiProvider(client, now_fn=clock)
+    location = Location(55, 12)
+    await provider.async_get_rain_risk(location, _options())
+    clock.value = provider.next_refresh_at + timedelta(seconds=1)
+    client.payload = _payload(clock.value, forecast_hours=24)
+    client.cache = CacheMetadata(fetched_at=clock.value, no_store=True)
+    point, risk = await asyncio.gather(
+        provider.async_get_precipitation_forecast(location, _options()),
+        provider.async_get_rain_risk(location, _options()),
+    )
+    assert len(client.calls) == 2
+    assert point.current_precipitation is not None
+    assert risk.max_probability == 100
+    assert risk.cache.no_store
+    assert point.cache.no_store
+    assert not provider.diagnostics["cache_usable"]
+    client.error = RainRadarApiTemporaryError("temporary")
+    failed = await provider.async_get_rain_risk(location, _options())
+    assert len(client.calls) == 3
+    assert failed.max_probability is None
+    assert failed.coverage_status == CoverageStatus.TEMPORARILY_UNAVAILABLE

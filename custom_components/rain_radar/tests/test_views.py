@@ -5,10 +5,17 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
+from homeassistant.auth.permissions import OwnerPermissions
 from homeassistant.components.http.auth import STORAGE_KEY
+from homeassistant.components.http.const import KEY_HASS_USER
+from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
+import pytest
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.rain_radar.const import DOMAIN
 from custom_components.rain_radar.providers.models import (
+    CacheMetadata,
     CoverageStatus,
     Location,
     ProviderStatus,
@@ -20,13 +27,15 @@ from custom_components.rain_radar.providers.models import (
 from custom_components.rain_radar.views import (
     RainRadarFrameImageView,
     RainRadarFramesView,
+    async_register_http_views,
 )
 
 
-class FakeRequest:
+class FakeRequest(dict):
     """Minimal request object for direct view calls."""
 
     def __init__(self, hass) -> None:
+        super().__init__({KEY_HASS_USER: SimpleNamespace(permissions=OwnerPermissions)})
         self.app = {"hass": hass}
 
 
@@ -39,7 +48,7 @@ class FakeImageClient:
     async def async_get_bytes(self, cache_key, url, **kwargs):
         """Return a fake PNG payload."""
         self.calls.append((cache_key, url))
-        return b"png", SimpleNamespace(expires_at=None, no_store=False), "image/png"
+        return b"png", CacheMetadata(), "image/png"
 
 
 def _runtime_data():
@@ -218,3 +227,142 @@ async def test_image_failure_returns_controlled_unavailability(
     )
     assert response.status == 503
     assert "private-provider-response" not in response.text
+
+
+async def test_http_card_access_follows_location_and_current_permissions(
+    hass,
+    hass_client_no_auth,
+    hass_access_token,
+    hass_read_only_user,
+    hass_read_only_access_token,
+):
+    """Use Core's actual HTTP auth and signing, including a policy change."""
+    assert await async_setup_component(hass, "http", {"http": {}})
+    async_register_http_views(hass)
+    registry = er.async_get(hass)
+    entries = []
+    for name in ("north", "south"):
+        entry = MockConfigEntry(domain=DOMAIN, title=name)
+        entry.runtime_data = _runtime_data()
+        entry.add_to_hass(hass)
+        enabled = registry.async_get_or_create(
+            "sensor",
+            DOMAIN,
+            f"{entry.entry_id}_latest_radar_time",
+            config_entry=entry,
+            suggested_object_id=f"{name}_renamed",
+        )
+        registry.async_get_or_create(
+            "binary_sensor",
+            DOMAIN,
+            f"{entry.entry_id}_rain_soon",
+            config_entry=entry,
+            disabled_by=er.RegistryEntryDisabler.USER,
+        )
+        entries.append((entry, enabled.entity_id))
+    (north, allowed), (south, _) = entries
+    first = f"/api/{DOMAIN}/{north.entry_id}/frames"
+    second = f"/api/{DOMAIN}/{south.entry_id}/frames"
+    client = await hass_client_no_auth()
+    admin = {"Authorization": f"Bearer {hass_access_token}"}
+    reader = {"Authorization": f"Bearer {hass_read_only_access_token}"}
+    assert (await client.get(first)).status == 401
+    assert (await client.get(second, headers=admin)).status == 200
+    assert (await client.get(second, headers=reader)).status == 200
+    hass_read_only_user.mock_policy(
+        {"entities": {"entity_ids": {allowed: {"read": True}}}}
+    )
+    response = await client.get(first, headers=reader)
+    assert response.status == 200
+    assert response.headers["Cache-Control"] == "no-store"
+    image_url = (await response.json())["frames"][0]["image_url"]
+    image = await client.get(image_url)
+    assert image.status == 200
+    assert image.headers["Cache-Control"] == "no-store"
+    denied = await client.get(second, headers=reader)
+    assert denied.status == 404
+    assert "location" not in await denied.text()
+    assert (
+        await client.get(f"{second}/regnradar-nordic-obs-test/image", headers=reader)
+    ).status == 404
+    assert not south.runtime_data.client.calls
+    # The metadata aggregates the whole location. A partial grant must not
+    # reveal coordinates or mint fresh links. Re-check even an existing link.
+    extra = registry.async_get_or_create("sensor", DOMAIN, "new", config_entry=north)
+    assert (await client.get(first, headers=reader)).status == 404
+    assert (await client.get(image_url)).status == 404
+    assert len(north.runtime_data.client.calls) == 1
+    registry.async_remove(extra.entity_id)
+    registry.async_remove(allowed)
+    assert (await client.get(first, headers=reader)).status == 404
+    assert (await client.get(image_url)).status == 404
+
+
+async def test_image_read_rechecks_grant_when_awaiting_provider(
+    hass, rain_radar_config_entry
+):
+    """Revocation while fetching must not send the completed image."""
+    request = FakeRequest(hass)
+    runtime = _runtime_data()
+    rain_radar_config_entry.runtime_data = runtime
+    rain_radar_config_entry.add_to_hass(hass)
+
+    async def fetch(*args, **kwargs):
+        request.pop(KEY_HASS_USER)
+        return b"png", CacheMetadata(), "image/png"
+
+    runtime.client.async_get_bytes = fetch
+    response = await RainRadarFrameImageView().get(
+        request, rain_radar_config_entry.entry_id, "regnradar-nordic-obs-test"
+    )
+    assert response.status == 404
+    assert response.content_type == "application/json"
+
+
+@pytest.mark.parametrize(
+    ("cache", "expected"),
+    [
+        (CacheMetadata(), "private, max-age=60"),
+        (CacheMetadata(no_store=True), "no-store"),
+        (
+            CacheMetadata(no_cache=True, expires_at=datetime(2026, 1, 1, tzinfo=UTC)),
+            "private, no-cache",
+        ),
+        (CacheMetadata(no_store=True, no_cache=True), "no-store"),
+    ],
+)
+async def test_image_cache_policy_is_passed_to_browser(
+    hass, rain_radar_config_entry, cache, expected
+):
+    runtime = _runtime_data()
+    rain_radar_config_entry.runtime_data = runtime
+    rain_radar_config_entry.add_to_hass(hass)
+
+    async def fetch(*args, **kwargs):
+        return b"png", cache, "image/png"
+
+    runtime.client.async_get_bytes = fetch
+    response = await RainRadarFrameImageView().get(
+        FakeRequest(hass), rain_radar_config_entry.entry_id, "regnradar-nordic-obs-test"
+    )
+    assert response.status == 200
+    assert response.headers["Cache-Control"] == expected
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+
+
+async def test_image_read_rejects_replaced_runtime(hass, rain_radar_config_entry):
+    """Do not return the previous location when options reload mid-request."""
+    runtime = _runtime_data()
+    rain_radar_config_entry.runtime_data = runtime
+    rain_radar_config_entry.add_to_hass(hass)
+
+    async def fetch(*args, **kwargs):
+        rain_radar_config_entry.runtime_data = _runtime_data()
+        return b"png", CacheMetadata(), "image/png"
+
+    runtime.client.async_get_bytes = fetch
+    response = await RainRadarFrameImageView().get(
+        FakeRequest(hass), rain_radar_config_entry.entry_id, "regnradar-nordic-obs-test"
+    )
+    assert response.status == 503
+    assert response.content_type == "application/json"

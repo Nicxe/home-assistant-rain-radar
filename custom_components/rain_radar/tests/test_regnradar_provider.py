@@ -274,8 +274,10 @@ async def test_old_images_are_stale_despite_fresh_http_cache():
 
 async def test_multiple_locations_share_regnradar_metadata(hass, monkeypatch):
     """The common area listing is fetched only once across config entries."""
+    from pytest_homeassistant.common import MockConfigEntry
+
+    from custom_components.rain_radar import _acquire_radar_clients
     from custom_components.rain_radar import api as api_module
-    from custom_components.rain_radar.api import RainRadarApiClient
 
     from .test_api import _Response, _SequenceSession
 
@@ -285,13 +287,17 @@ async def test_multiple_locations_share_regnradar_metadata(hass, monkeypatch):
     monkeypatch.setattr(
         api_module.aiohttp_client, "async_get_clientsession", lambda hass: session
     )
-    providers = [
-        RegnradarProvider(
-            RainRadarApiClient(hass, "same-contact"),
-            forecast_provider=FakeForecastProvider(),
+    providers = []
+    for _ in range(2):
+        entry = MockConfigEntry(domain="rain_radar")
+        entry.add_to_hass(hass)
+        radar = _acquire_radar_clients(hass, entry)
+        providers.append(
+            RegnradarProvider(
+                radar.metadata,
+                forecast_provider=FakeForecastProvider(),
+            )
         )
-        for _ in range(2)
-    ]
     await providers[0].async_get_radar_frames(Location(59, 18), _options("sweden"))
     await providers[1].async_get_radar_frames(Location(60, 17), _options("nordic"))
     assert len(session.request_headers) == 1
