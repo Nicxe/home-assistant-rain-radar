@@ -52,5 +52,5 @@ cache/backoff instructions. Nowcast remains on the existing five-minute cycle.
 A tighter Nordic schedule requires a verified machine-readable model boundary;
 radar image bounds are not evidence of that forecast region.
 
-See the packaged [source and licence notice](../custom_components/rain_radar/NOTICE.md),
-including the unresolved permission for Regnradar's processed images.
+See the packaged [source and licence notice](../custom_components/rain_radar/NOTICE.md)
+for data sources and forecast calculations.

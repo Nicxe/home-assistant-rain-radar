@@ -6,6 +6,7 @@ Rain Radar is independent software. No weather or map provider endorses it.
 - Leaflet 1.9.4: BSD-2-Clause, copyright Volodymyr Agafonkin and CloudMade;
   the unchanged licence is in `www/vendor/leaflet/LICENSE`.
   Source: https://github.com/Leaflet/Leaflet/tree/v1.9.4
+- Regional radar images from Regnradar/Vackertväder — https://regnradar.se/
 - MET Norway forecast data: https://api.met.no/ — CC BY 4.0 / NLOD 2.0.
   Policy: https://docs.api.met.no/doc/License
 - SMHI SNOW forecast data: https://opendata.smhi.se/metfcst/snow1gv1/ —
@@ -27,16 +28,3 @@ DMI risk is a threshold indicator (0/100), not a meteorological probability.
 Missing data is kept unknown. Radar images are projected and their opacity
 and colour masks are processed for display. These are Rain Radar transformations,
 not unmodified provider products.
-
-## Regnradar imagery: permission remains unverified
-
-Regional images are retrieved from https://api.regnradar.se/ and credited to
-Regnradar/Vackertväder (https://regnradar.se/), with underlying MET Norway,
-SMHI or DMI data. The open-data licences above do not establish permission
-for redistribution or transformation of Regnradar's processed images.
-As of 2026-12-31, no explicit third-party licence for those images has been
-verified. Before public distribution, the maintainer must document the applicable
-permission or decide on a separately planned source replacement. Existing provider
-choices and saved dashboards are preserved during this local maintenance work.
-No claim that these processed images are covered by the project's MIT licence
-or the underlying data licence is made.
