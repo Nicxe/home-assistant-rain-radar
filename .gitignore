@@ -3,7 +3,9 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .ruff_cache/
+.venv/
 .coverage
 htmlcov/
 node_modules/
 custom_components/rain_radar.zip
+.venv-p1/

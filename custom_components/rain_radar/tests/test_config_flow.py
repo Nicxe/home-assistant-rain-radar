@@ -5,7 +5,7 @@ from __future__ import annotations
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.rain_radar import async_migrate_entry
 from custom_components.rain_radar.const import (
@@ -230,6 +230,11 @@ async def test_migrate_entry_splits_legacy_provider(
     assert entry.options[CONF_FORECAST_PROVIDER] == DEFAULT_FORECAST_PROVIDER
     assert entry.options[CONF_RADAR_AREA] == "denmark"
 
+    # Core must accept the migrated version before the user can edit options.
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] == FlowResultType.FORM
+    hass.config_entries.options.async_abort(result["flow_id"])
+
 
 async def test_sampling_radius_hidden_and_defaulted(hass: HomeAssistant) -> None:
     """Unused sampling must not be required from users."""
@@ -315,3 +320,26 @@ async def test_options_rename_keeps_ids_and_radius(
         rain_radar_config_entry.unique_id == f"{DEFAULT_FORECAST_PROVIDER}:60.0,18.0686"
     )
     assert rain_radar_config_entry.options[CONF_SAMPLE_RADIUS_M] == 1000
+
+
+async def test_options_changes_notify_once_with_final_values(
+    hass, rain_radar_config_entry
+):
+    """A title and point change must not reload the old options first."""
+    rain_radar_config_entry.add_to_hass(hass)
+    observed = []
+
+    async def updated(_hass, entry):
+        observed.append((entry.title, dict(entry.options)))
+
+    unsub = rain_radar_config_entry.add_update_listener(updated)
+    values = {**VALID_INPUT, CONF_NAME: "Garden", CONF_LATITUDE: 60}
+    result = await hass.config_entries.options.async_init(
+        rain_radar_config_entry.entry_id
+    )
+    await hass.config_entries.options.async_configure(result["flow_id"], values)
+    await hass.async_block_till_done()
+    unsub()
+    assert len(observed) == 1
+    assert observed[0][0] == "Garden"
+    assert observed[0][1][CONF_LATITUDE] == 60

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+import math
 
 from .models import (
     CacheMetadata,
@@ -13,6 +14,32 @@ from .models import (
     RainRiskForecast,
     RainRiskHour,
 )
+
+
+def meets_rain_threshold(value: float | None, threshold: float) -> bool:
+    """Treat zero as any rain; absorb only floating-point arithmetic noise."""
+    if value is None or not math.isfinite(value) or value <= 0:
+        return False
+    return value >= threshold or math.isclose(
+        value, threshold, rel_tol=1e-12, abs_tol=0
+    )
+
+
+def covered_window(
+    intervals: list[tuple[datetime, datetime]], start: datetime
+) -> tuple[datetime | None, datetime | None]:
+    """Return continuous known coverage containing now, stopping at the first gap."""
+    cursor = start
+    first = None
+    for left, right in sorted(intervals):
+        if right <= cursor:
+            continue
+        if left > cursor:
+            break
+        if first is None:
+            first = left
+        cursor = right
+    return first, cursor if first is not None else None
 
 
 def window_is_complete(
@@ -100,9 +127,13 @@ def precipitation_forecast(
         for sample in valid
         if sample.interval_end > now
         and sample.precipitation_rate is not None
-        and sample.precipitation_rate >= options.rain_threshold
+        and meets_rain_threshold(sample.precipitation_rate, options.rain_threshold)
     ]
-    rain_now = current >= options.rain_threshold if current is not None else None
+    rain_now = (
+        meets_rain_threshold(current, options.rain_threshold)
+        if current is not None
+        else None
+    )
     arrival = (
         0
         if rain_now
@@ -117,7 +148,10 @@ def precipitation_forecast(
         if complete
         else None
     )
-    if stale or coverage == CoverageStatus.OUTSIDE_COVERAGE:
+    if stale or coverage in (
+        CoverageStatus.OUTSIDE_COVERAGE,
+        CoverageStatus.TEMPORARILY_UNAVAILABLE,
+    ):
         current = rain_now = rain_soon = arrival = None
         complete = False
     return PrecipitationForecast(
@@ -174,14 +208,33 @@ def rain_risk_forecast(
     )
     if stale or (maximum == 0 and not complete):
         maximum = None
+    covered_from, covered_until = covered_window(
+        [
+            (hour.interval_start, hour.interval_end)
+            for hour in hourly
+            if hour.probability is not None
+            and hour.interval_start is not None
+            and hour.interval_end is not None
+        ],
+        now,
+    )
     return RainRiskForecast(
+        covered_from=covered_from,
+        covered_until=covered_until,
         max_probability=maximum,
         hourly=hourly,
         updated_at=updated_at,
         is_stale=stale,
         cache=cache,
         data_kind="model",
-        resolution_minutes=60,
+        resolution_minutes=max(
+            (
+                round((hour.interval_end - hour.interval_start).total_seconds() / 60)
+                for hour in hourly
+                if hour.interval_start and hour.interval_end
+            ),
+            default=None,
+        ),
         window_complete=complete and not stale,
         reason="stale_data" if stale else "incomplete_window" if not complete else None,
     )

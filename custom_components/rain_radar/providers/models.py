@@ -55,6 +55,7 @@ class CacheMetadata:
     last_modified: str | None = None
     from_cache: bool = False
     no_store: bool = False
+    no_cache: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,6 +120,8 @@ class RainRiskForecast:
     """Normalized precipitation probability forecast."""
 
     max_probability: int | None
+    covered_from: datetime | None = None
+    covered_until: datetime | None = None
     hourly: list[RainRiskHour] = field(default_factory=list)
     updated_at: datetime | None = None
     is_stale: bool = False

@@ -1,3 +1,4 @@
-pytest
-pytest-homeassistant-custom-component
+pytest-homeassistant==2026.12.2
+# The HA test fixtures patch habluetooth.util.recover_adapter during setup.
+habluetooth==9.0.0
 

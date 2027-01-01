@@ -16,7 +16,7 @@
           "rain_risk_horizon_hours": "Tidshorisont for regnrisiko"
         },
         "data_description": {
-          "rain_threshold": "Mindste nedbørsintensitet i mm/t, der tæller som regn. Dette styrer regn nu, regn snart og beregninger af, hvornår regnen ankommer.",
+          "rain_threshold": "Mindste nedbørsintensitet i mm/t, der tæller som regn. Dette styrer regn nu, regn snart og beregninger af, hvornår regnen ankommer. Tærsklen 0 betyder al nedbør over 0; 0 mm/t regnes stadig som tørt.",
           "rain_soon_window": "Hvor langt frem i minutter Rain Radar skal kigge, før binærsensoren for regn snart slås til.",
           "sample_radius_m": "Område omkring det konfigurerede sted, som vejrudsigtleverandører kan bruge ved sampling af regndata. MET Norway, SMHI og DMI bruger i øjeblikket punkt-/gitterpunktprognoser, så dette er reserveret til fremtidige forbedringer.",
           "forecast_provider": "Leverandør, der bruges til sensorerne for regnens ankomst, regn snart og regnrisiko. Radarbilleder hentes via Regnradar.",
@@ -62,7 +62,7 @@
           "rain_risk_horizon_hours": "Tidshorisont for regnrisiko"
         },
         "data_description": {
-          "rain_threshold": "Mindste nedbørsintensitet i mm/t, der tæller som regn. Dette styrer regn nu, regn snart og beregninger af, hvornår regnen ankommer.",
+          "rain_threshold": "Mindste nedbørsintensitet i mm/t, der tæller som regn. Dette styrer regn nu, regn snart og beregninger af, hvornår regnen ankommer. Tærsklen 0 betyder al nedbør over 0; 0 mm/t regnes stadig som tørt.",
           "rain_soon_window": "Hvor langt frem i minutter Rain Radar skal kigge, før binærsensoren for regn snart slås til.",
           "sample_radius_m": "Område omkring det konfigurerede sted, som vejrudsigtleverandører kan bruge ved sampling af regndata. MET Norway, SMHI og DMI bruger i øjeblikket punkt-/gitterpunktprognoser, så dette er reserveret til fremtidige forbedringer.",
           "forecast_provider": "Leverandør, der bruges til sensorerne for regnens ankomst, regn snart og regnrisiko. Radarbilleder hentes via Regnradar.",

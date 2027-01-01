@@ -16,7 +16,7 @@
           "rain_risk_horizon_hours": "Saderiskin aikahorisontti"
         },
         "data_description": {
-          "rain_threshold": "Pienin sademäärän intensiteetti mm/h, joka lasketaan sateeksi. Tämä ohjaa nyt satamisen, lähisateen ja sateen saapumisajan laskentaa.",
+          "rain_threshold": "Pienin sademäärän intensiteetti mm/h, joka lasketaan sateeksi. Tämä ohjaa nyt satamisen, lähisateen ja sateen saapumisajan laskentaa. Raja 0 tarkoittaa kaikkea nollaa suurempaa sadetta; 0 mm/h tarkoittaa edelleen poutaa.",
           "rain_soon_window": "Kuinka monta minuuttia eteenpäin Rain Radar tarkistaa ennen kuin lähisateen binäärianturi kytkeytyy päälle.",
           "sample_radius_m": "Alue määritetyn sijainnin ympärillä, jota ennustepalvelut voivat käyttää sadetietojen näytteistämiseen. MET Norway, SMHI ja DMI käyttävät tällä hetkellä piste-/hilapiste-ennusteita, joten tämä on varattu tuleville parannuksille.",
           "forecast_provider": "Palvelu, jota käytetään sateen saapumisen, lähisateen ja saderiskin sensoreille. Tutkakuvat haetaan Regnradarin kautta.",
@@ -62,7 +62,7 @@
           "rain_risk_horizon_hours": "Saderiskin aikahorisontti"
         },
         "data_description": {
-          "rain_threshold": "Pienin sademäärän intensiteetti mm/h, joka lasketaan sateeksi. Tämä ohjaa nyt satamisen, lähisateen ja sateen saapumisajan laskentaa.",
+          "rain_threshold": "Pienin sademäärän intensiteetti mm/h, joka lasketaan sateeksi. Tämä ohjaa nyt satamisen, lähisateen ja sateen saapumisajan laskentaa. Raja 0 tarkoittaa kaikkea nollaa suurempaa sadetta; 0 mm/h tarkoittaa edelleen poutaa.",
           "rain_soon_window": "Kuinka monta minuuttia eteenpäin Rain Radar tarkistaa ennen kuin lähisateen binäärianturi kytkeytyy päälle.",
           "sample_radius_m": "Alue määritetyn sijainnin ympärillä, jota ennustepalvelut voivat käyttää sadetietojen näytteistämiseen. MET Norway, SMHI ja DMI käyttävät tällä hetkellä piste-/hilapiste-ennusteita, joten tämä on varattu tuleville parannuksille.",
           "forecast_provider": "Palvelu, jota käytetään sateen saapumisen, lähisateen ja saderiskin sensoreille. Tutkakuvat haetaan Regnradarin kautta.",

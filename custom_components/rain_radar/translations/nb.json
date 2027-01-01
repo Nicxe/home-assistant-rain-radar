@@ -16,7 +16,7 @@
           "rain_risk_horizon_hours": "Tidshorisont for regnrisiko"
         },
         "data_description": {
-          "rain_threshold": "Minste nedbørsintensitet i mm/t som regnes som regn. Dette styrer regn nå, regn snart og beregninger av når regnet kommer.",
+          "rain_threshold": "Minste nedbørsintensitet i mm/t som regnes som regn. Dette styrer regn nå, regn snart og beregninger av når regnet kommer. Terskelen 0 betyr all nedbør over 0; 0 mm/t regnes fortsatt som tørt.",
           "rain_soon_window": "Hvor langt frem i minutter Rain Radar skal se før binærsensoren for regn snart slås på.",
           "sample_radius_m": "Område rundt det konfigurerte stedet som værvarslingsleverandører kan bruke ved sampling av regndata. MET Norway, SMHI og DMI bruker for øyeblikket punkt-/rutenettpunktvarsler, så dette er reservert for fremtidige forbedringer.",
           "forecast_provider": "Leverandør som brukes for sensorene for regnets ankomst, regn snart og regnrisiko. Radarbilder hentes via Regnradar.",
@@ -62,7 +62,7 @@
           "rain_risk_horizon_hours": "Tidshorisont for regnrisiko"
         },
         "data_description": {
-          "rain_threshold": "Minste nedbørsintensitet i mm/t som regnes som regn. Dette styrer regn nå, regn snart og beregninger av når regnet kommer.",
+          "rain_threshold": "Minste nedbørsintensitet i mm/t som regnes som regn. Dette styrer regn nå, regn snart og beregninger av når regnet kommer. Terskelen 0 betyr all nedbør over 0; 0 mm/t regnes fortsatt som tørt.",
           "rain_soon_window": "Hvor langt frem i minutter Rain Radar skal se før binærsensoren for regn snart slås på.",
           "sample_radius_m": "Område rundt det konfigurerte stedet som værvarslingsleverandører kan bruke ved sampling av regndata. MET Norway, SMHI og DMI bruker for øyeblikket punkt-/rutenettpunktvarsler, så dette er reservert for fremtidige forbedringer.",
           "forecast_provider": "Leverandør som brukes for sensorene for regnets ankomst, regn snart og regnrisiko. Radarbilder hentes via Regnradar.",

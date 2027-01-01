@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from homeassistant import config_entries
@@ -102,7 +103,7 @@ def _validate_input(user_input: dict[str, Any]) -> dict[str, str]:
     except KeyError, TypeError, ValueError:
         errors[CONF_RAIN_THRESHOLD] = "invalid_rain_threshold"
     else:
-        if rain_threshold < 0:
+        if not math.isfinite(rain_threshold) or rain_threshold < 0:
             errors[CONF_RAIN_THRESHOLD] = "invalid_rain_threshold"
 
     try:
@@ -307,6 +308,7 @@ class RainRadarOptionsFlow(config_entries.OptionsFlow):
                         self._config_entry,
                         title=data[CONF_NAME],
                         unique_id=_location_identity(data),
+                        options=data,
                     )
                     return self.async_create_entry(title="", data=data)
 
@@ -337,7 +339,7 @@ class RainRadarOptionsFlow(config_entries.OptionsFlow):
         }
         return self.async_show_form(
             step_id="init",
-            data_schema=_schema(defaults),
+            data_schema=_schema({**defaults, **(user_input or {})}),
             errors=errors,
         )
 

@@ -198,50 +198,40 @@ Manual Lovelace resource setup should only be needed for troubleshooting. If you
 
 ## Automation Examples
 
-Rain soon notification:
+Use [the automation guide](docs/automations.md) to choose between a notification
+for a new rain episode and an action that can recover after a data interruption.
+Check freshness and completeness on the entity used by the automation. An
+unavailable or unknown value is not a dry forecast. Numeric threshold triggers
+can fire again when an entity returns after an interruption.
 
-```yaml
-triggers:
-  - trigger: state
-    entity_id: binary_sensor.home_rain_soon
-    to: "on"
-actions:
-  - action: notify.mobile_app_phone
-    data:
-      message: "Rain is expected soon."
-mode: single
-```
+The `rain_arrival` entity retains its numeric minutes value and now also exposes
+`arrival_time` and `calculated_at`. The card anchors its estimate to these times
+and follows the Home Assistant profile's local/server time-zone preference.
+Hourly model estimates remain approximate.
 
-Rain intensity threshold:
-
-```yaml
-triggers:
-  - trigger: numeric_state
-    entity_id: sensor.home_precipitation_now
-    above: 0.5
-actions:
-  - action: notify.mobile_app_phone
-    data:
-      message: "Rain intensity is increasing."
-mode: single
-```
-
-Rain risk threshold:
-
-```yaml
-triggers:
-  - trigger: numeric_state
-    entity_id: sensor.home_rain_risk_12h
-    above: 70
-actions:
-  - action: notify.mobile_app_phone
-    data:
-      message: "There is a high chance of rain in the next 12 hours."
-mode: single
-```
-
-
+The historical `radar_coverage` entity identifies the regional image feed;
+`coverage_scope: regional_image_feed` does not prove radar coverage at your point.
+Rain indicators include precipitation such as snow and mixed precipitation.
+The historical entity names and IDs are retained for existing dashboards.
 
 ## Contributing
 
 Use GitHub issues for bug reports, feature requests, and support questions. Pull requests should include relevant tests and keep user-facing text in English.
+
+### Forecast boundaries and maintenance compatibility
+
+Existing entity IDs, the `rain_risk_12h` key, card type and saved settings are retained.
+A saved rain threshold of zero now means strictly positive precipitation. Dry
+0 mm/h no longer produces a rain signal. Positive thresholds include equality
+with a small tolerance for floating-point arithmetic only. Rain soon uses the
+exact interval start before the end of the configured window; displayed arrival
+minutes are rounded separately. These corrections may change states at boundaries.
+
+The risk sensor exposes `covered_from` and `covered_until` in addition to the
+existing `window_complete`. These describe continuous known interval coverage
+containing the calculation time, stopping at a gap. They do not prove freshness;
+keep checking `is_stale`. Positive partial risk remains useful, while incomplete
+zero risk remains unknown. SMHI intervals use their actual duration for mm/h.
+
+Sources, data transformations and licences are documented in the packaged
+[NOTICE](custom_components/rain_radar/NOTICE.md) and linked from the radar map.

@@ -246,3 +246,40 @@ async def test_normalized_metadata_exposes_missing_dmi_window() -> None:
     assert forecast.reason == "incomplete_window"
     assert risk.window_complete is False
     assert risk.reason == "incomplete_window"
+
+
+@pytest.mark.parametrize(
+    ("threshold", "points", "expected"),
+    [
+        (0, [(0, 0), (1, 0), (2, 0), (3, 0)], False),
+        (0, [(0, 0), (1, 1e-10), (2, 1e-10), (3, 1e-10)], True),
+        (0.1, [(0, 0.2), (1, 0.3), (2, 0.3), (3, 0.3)], True),
+        (0.1, [(0, 0.2), (1, 0.299999), (2, 0.299999), (3, 0.299999)], False),
+    ],
+)
+async def test_threshold_decisions_are_consistent(threshold, points, expected):
+    from dataclasses import replace
+
+    provider = _provider(_payload(points), 0.5)
+    options = replace(_OPTIONS, rain_threshold=threshold)
+    forecast = await provider.async_get_precipitation_forecast(_LOCATION, options)
+    risk = await provider.async_get_rain_risk(_LOCATION, options)
+    assert forecast.rain_now is expected
+    assert forecast.rain_soon is expected
+    assert risk.max_probability == (100 if expected else 0)
+
+
+@pytest.mark.parametrize(
+    ("seconds", "expected"), [(-20, True), (0, False), (20, False)]
+)
+async def test_soon_uses_exact_half_open_time_boundary(seconds, expected):
+    from dataclasses import replace
+
+    start = 1 + seconds / 3600
+    provider = _provider(_payload([(0, 0), (start, 0), (start + 1, 0.4)]), 0)
+    options = replace(_OPTIONS, rain_risk_horizon_hours=1)
+    forecast = await provider.async_get_precipitation_forecast(_LOCATION, options)
+    risk = await provider.async_get_rain_risk(_LOCATION, options)
+    assert forecast.rain_arrival_minutes == 60
+    assert forecast.rain_soon is expected
+    assert risk.max_probability == (100 if expected else 0)

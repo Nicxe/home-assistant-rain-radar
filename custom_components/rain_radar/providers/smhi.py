@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from copy import copy
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 import math
@@ -12,7 +13,6 @@ from homeassistant.util import dt as dt_util
 
 from ..api import RainRadarApiClient, RainRadarApiError
 from ..const import (
-    MAX_RAIN_RISK_HORIZON_HOURS,
     PROVIDER_SMHI,
     SMHI_ATTRIBUTION,
     SMHI_FORECAST_PARAMETERS,
@@ -51,9 +51,17 @@ class _SmhiSample:
 
     time: datetime
     interval_start: datetime | None
-    precipitation_rate: float | None
+    precipitation_amount: float | None
     probability: int | None
     symbol_code: str | None
+
+    @property
+    def precipitation_rate(self) -> float | None:
+        """Convert accumulated millimetres using the actual interval duration."""
+        if self.precipitation_amount is None or self.interval_start is None:
+            return None
+        hours = (self.time - self.interval_start).total_seconds() / 3600
+        return self.precipitation_amount / hours if hours > 0 else None
 
 
 class SmhiProvider:
@@ -63,7 +71,9 @@ class SmhiProvider:
         """Initialize provider."""
         self.client = client
         self._coverage_status = CoverageStatus.UNKNOWN
-        self._forecast_lock = asyncio.Lock()
+        self._inflight: dict[
+            str, asyncio.Task[tuple[dict[str, Any] | None, CacheMetadata]]
+        ] = {}
         self._forecast_cache: _SmhiForecastCache | None = None
         self._forecast_error: tuple[str, datetime, RainRadarApiError] | None = None
 
@@ -120,7 +130,14 @@ class SmhiProvider:
             updated_at,
             self._coverage_status,
             data_kind="model",
-            resolution_minutes=60,
+            resolution_minutes=max(
+                (
+                    round((sample.time - sample.interval_start).total_seconds() / 60)
+                    for sample in samples
+                    if sample.interval_start and sample.time > sample.interval_start
+                ),
+                default=60,
+            ),
             maximum_age=timedelta(hours=12),
             source_reference=_parse_datetime(payload.get("referenceTime")),
         )
@@ -171,47 +188,72 @@ class SmhiProvider:
         if cached := self._fresh_cache(cache_key):
             return cached.payload, cached.cache
 
-        async with self._forecast_lock:
-            if cached := self._fresh_cache(cache_key):
-                return cached.payload, cached.cache
+        # Share the current response even when it must not be cached.
+        task = self._inflight.get(cache_key)
+        if task is None:
 
-            if self._forecast_error is not None:
-                failed_key, retry_at, error = self._forecast_error
-                if failed_key == cache_key and datetime.now(UTC) < retry_at:
-                    if _is_outside_coverage_error(error):
-                        return None, CacheMetadata()
-                    raise error
-            try:
-                payload, cache = await self.client.async_get_json(
-                    cache_key,
-                    SMHI_FORECAST_URL_TEMPLATE.format(
-                        longitude=round(location.longitude, 6),
-                        latitude=round(location.latitude, 6),
-                    ),
-                    params={
-                        "timeseries": _timeseries_count(options),
-                        "parameters": SMHI_FORECAST_PARAMETERS,
-                    },
+            async def fetch() -> tuple[dict[str, Any] | None, CacheMetadata]:
+                try:
+                    return await self._async_fetch_forecast(
+                        cache_key, location, options
+                    )
+                finally:
+                    self._inflight.pop(cache_key, None)
+
+            if hass := getattr(self.client, "hass", None):
+                task = hass.async_create_background_task(
+                    fetch(), "Rain Radar SMHI forecast", eager_start=False
                 )
-            except RainRadarApiError as err:
-                self._forecast_error = (
-                    cache_key,
-                    err.next_retry or datetime.now(UTC) + timedelta(minutes=1),
-                    err,
-                )
-                if _is_outside_coverage_error(err):
-                    self._coverage_status = CoverageStatus.OUTSIDE_COVERAGE
+            else:
+                task = asyncio.create_task(fetch())
+            self._inflight[cache_key] = task
+        return await asyncio.shield(task)
+
+    async def _async_fetch_forecast(
+        self, cache_key: str, location: Location, options: RainRadarOptions
+    ) -> tuple[dict[str, Any] | None, CacheMetadata]:
+        if self._forecast_error is not None:
+            failed_key, retry_at, error = self._forecast_error
+            if failed_key == cache_key and datetime.now(UTC) < retry_at:
+                if _is_outside_coverage_error(error):
                     return None, CacheMetadata()
-                self._coverage_status = CoverageStatus.TEMPORARILY_UNAVAILABLE
-                raise
+                raise copy(error)
+        try:
+            payload, cache = await self.client.async_get_json(
+                cache_key,
+                SMHI_FORECAST_URL_TEMPLATE.format(
+                    longitude=round(location.longitude, 6),
+                    latitude=round(location.latitude, 6),
+                ),
+                default_cache_ttl=15 * 60,
+                params={
+                    "timeseries": _timeseries_count(options),
+                    "parameters": SMHI_FORECAST_PARAMETERS,
+                },
+            )
+        except RainRadarApiError as err:
+            self._forecast_error = (
+                cache_key,
+                err.next_retry or datetime.now(UTC) + timedelta(minutes=1),
+                copy(err),
+            )
+            if _is_outside_coverage_error(err):
+                self._coverage_status = CoverageStatus.OUTSIDE_COVERAGE
+                return None, CacheMetadata()
+            self._coverage_status = CoverageStatus.TEMPORARILY_UNAVAILABLE
+            raise
 
-            self._forecast_error = None
-            if not isinstance(payload, dict):
-                self._coverage_status = CoverageStatus.UNKNOWN
-                return None, cache
+        self._forecast_error = None
+        if not isinstance(payload, dict):
+            self._coverage_status = CoverageStatus.UNKNOWN
+            return None, cache
 
-            self._forecast_cache = _SmhiForecastCache(cache_key, payload, cache)
-            return payload, cache
+        self._forecast_cache = (
+            None
+            if cache.no_store or cache.no_cache
+            else _SmhiForecastCache(cache_key, payload, cache)
+        )
+        return payload, cache
 
     def _fresh_cache(self, cache_key: str) -> _SmhiForecastCache | None:
         """Return a usable in-provider forecast cache entry."""
@@ -236,8 +278,9 @@ def _cache_key(location: Location, options: RainRadarOptions) -> str:
 def _timeseries_count(options: RainRadarOptions) -> int:
     """Return enough hourly samples for configured soon/risk horizons."""
     soon_hours = (options.rain_soon_window_minutes + 59) // 60
-    requested_hours = max(options.rain_risk_horizon_hours + 1, soon_hours + 1)
-    return max(3, min(MAX_RAIN_RISK_HORIZON_HOURS + 1, requested_hours))
+    # Include the 12-hour validity budget, an elapsed boundary interval and
+    # the final partial hour. At most 38 samples, within SNOW's hourly range.
+    return max(options.rain_risk_horizon_hours, soon_hours) + 14
 
 
 def _parse_samples(payload: dict[str, Any]) -> list[_SmhiSample]:
@@ -259,7 +302,7 @@ def _parse_samples(payload: dict[str, Any]) -> list[_SmhiSample]:
             _SmhiSample(
                 time=time,
                 interval_start=_parse_datetime(item.get("intervalParametersStartTime")),
-                precipitation_rate=_as_float(data.get("precipitation_amount_mean")),
+                precipitation_amount=_as_float(data.get("precipitation_amount_mean")),
                 probability=_clamp_probability(
                     data.get("probability_of_precipitation")
                 ),
@@ -288,7 +331,7 @@ def _rain_risk_hours(
                 interval_start=sample.interval_start,
                 interval_end=sample.time,
                 probability=sample.probability,
-                precipitation_amount=sample.precipitation_rate,
+                precipitation_amount=sample.precipitation_amount,
                 symbol_code=sample.symbol_code,
             )
         )
@@ -351,5 +394,5 @@ def _cache_is_fresh(cache: CacheMetadata) -> bool:
     if cache.expires_at is not None:
         return cache.expires_at > now
     if cache.fetched_at is not None:
-        return now - cache.fetched_at < timedelta(minutes=1)
+        return now - cache.fetched_at < timedelta(minutes=15)
     return False
