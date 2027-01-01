@@ -1,0 +1,44 @@
+name: Core compatibility
+
+# Deliberately manual: prepare locally, run only after GitHub delivery is approved.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compatibility:
+    name: Core ${{ matrix.core }} — ${{ matrix.check }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - core: "2026.3.0"
+            check: imports-only
+            package: homeassistant==2026.3.0
+          - core: "2026.12.4"
+            check: full-suite
+            package: pytest-homeassistant==2026.12.4
+          - core: "2027.1.0b0"
+            check: full-suite
+            package: pytest-homeassistant==2027.1.0b0
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.14"
+      - name: Install exact Core environment
+        run: python -m pip install "${{ matrix.package }}"
+      - name: Verify installed version and dependencies
+        env:
+          EXPECTED_CORE: ${{ matrix.core }}
+        run: |
+          python -m pip check
+          python -c 'import importlib.metadata as m, os; assert m.version("homeassistant") == os.environ["EXPECTED_CORE"]'
+      - name: Import integration modules
+        run: python scripts/check-core-imports.py
+      - name: Run integration regression suite
+        if: matrix.check == 'full-suite'
+        run: python -m pytest --junitxml=compatibility-results.xml

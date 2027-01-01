@@ -50,3 +50,37 @@ membership, unwanted files and every packaged file's contents. This does not
 publish anything. The local `.venv-p1` still uses Core 2026.12.4, while the existing
 CI dependency pin and Bluetooth override remain unchanged; local results are
 not a claim that GitHub CI or the minimum supported Core has been run.
+
+## Isolated Linux compatibility matrix
+
+The manual `Core compatibility` workflow is prepared locally. Its three pinned
+Core versions are 2026.3.0, 2026.12.4 and 2027.1.0b0. It has not been run on
+GitHub. The existing Validate workflow is unchanged. Check available release
+versions before updating these pins; a beta result applies only to that beta.
+
+The current and next-version lanes install their matching official
+`pytest-homeassistant` package and run the complete integration suite. The
+minimum-version lane currently verifies imports only. There is no official
+`pytest-homeassistant==2026.3.0` package; the historical custom-component test
+plugin changes both its import namespace and Core dependency. Do not silently
+substitute Core 2026.3.1, override dependency metadata, or call the import check a
+runtime test. A Linux fixture adapter and a successful full minimum-version run
+remain required before closing the compatibility audit item.
+
+`scripts/check-core-imports.py` refuses non-Linux execution. Each CI lane uses an
+isolated runner, checks the exact installed Core version and runs `pip check`.
+No test environment changes the running HAdev version. The tests mock provider
+requests; the matrix does not need HAdev credentials or live provider access.
+
+## Card languages and keyboard navigation
+
+The bundled card and editor support English, Swedish, Danish, Norwegian Bokmål
+(`nb`, with `no` as an alias) and Finnish. Regional language tags are accepted;
+unsupported languages fall back to English. Configuration keys, selector values
+and entity identifiers are language-independent.
+
+Tab to the map to pan with arrow keys and zoom with plus/minus. The timeline
+keeps its own arrow-key behavior. Map and zoom controls have translated accessible
+names. Verify keyboard interaction, the accessibility tree and enlarged text in
+an actual browser after changes. These checks do not substitute for testing with
+VoiceOver/NVDA or the Home Assistant Companion apps.

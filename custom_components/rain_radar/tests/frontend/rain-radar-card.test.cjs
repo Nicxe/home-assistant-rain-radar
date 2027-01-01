@@ -765,3 +765,42 @@ test('Leaflet load failure clears shared promise and allows recovery', async () 
   scope.window.L = {map(){}};
   assert.equal(await card._ensureLeaflet(),scope.window.L);
 });
+
+test('all supported card and editor languages cover the same labels', () => {
+  const { scope } = environment();
+  const translations = vm.runInContext('CARD_TRANSLATIONS', scope);
+  const editors = vm.runInContext('EDITOR_TRANSLATIONS', scope);
+  for (const [language, dictionary] of Object.entries(translations)) {
+    assert.deepEqual(Object.keys(dictionary).sort(), Object.keys(translations.en).sort(), language);
+    for (const value of Object.values(dictionary)) assert.ok(typeof value === 'string' && value.trim());
+  }
+  for (const [language, dictionary] of Object.entries(editors)) {
+    assert.deepEqual(Object.keys(dictionary).sort(), Object.keys(editors.sv).sort(), language);
+    for (const value of Object.values(dictionary)) assert.ok(typeof value === 'string' && value.trim());
+  }
+});
+
+for (const [language, map, title, unknown] of [
+  ['da-DK', 'Kort', 'Titel', 'Ukendt'],
+  ['nb-NO', 'Kart', 'Tittel', 'Ukjent'],
+  ['no-NO', 'Kart', 'Tittel', 'Ukjent'],
+  ['fi-FI', 'Kartta', 'Otsikko', 'Tuntematon'],
+  ['sv-SE', 'Karta', 'Rubrik', 'Okänt'],
+  ['fr-FR', 'Map', 'Title', 'Unknown'],
+]) {
+  test(`${language} localizes card, editor and missing time without changing saved options`, () => {
+    const { card, Editor, helpers } = environment();
+    const editor = new Editor();
+    const before = JSON.stringify(card._config);
+    card._hass = { locale: { language } };
+    editor._hass = card._hass;
+    assert.equal(card._t('map'), map);
+    assert.equal(editor._editorText('Title'), title);
+    assert.equal(helpers.localTime(null, { language }), unknown);
+    assert.equal(card._t('future_unknown_key'), 'future_unknown_key');
+    assert.equal(JSON.stringify(card._config), before);
+    const schema = editor._formSchema();
+    const arrival = schema.find((field) => field.name === 'arrival_format');
+    assert.deepEqual(Array.from(arrival.selector.select.options, (option) => option.value), ['auto', 'minutes', 'duration', 'time', 'duration_time']);
+  });
+}
