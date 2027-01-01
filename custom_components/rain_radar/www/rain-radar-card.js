@@ -1460,14 +1460,18 @@ class RainRadarCard extends HTMLElement {
       this._destroyMap();
     }
     if (this._disconnected || !this._hass?.callApi || this._online === false || !this._usesFrames() || this._hidden) return;
-    if (Date.now() < this._retryAt) {
-      this._scheduleFrameRefresh(this._retryAt - Date.now());
+    if (this._frameRequest) return;
+    const now = Date.now();
+    if (now < this._retryAt) {
+      this._scheduleFrameRefresh(this._retryAt - now);
       return;
     }
     const version = this._radarVersion(entryId);
-    if (!this._frameRequest && Date.now() >= this._retryAt &&
-        (force || version !== this._loadedRadarVersion || Date.now() >= this._linksExpireAt)) {
+    if (force || this._retryAt || version !== this._loadedRadarVersion || now >= this._linksExpireAt) {
       this._loadFrames(entryId, version);
+    } else if (this._refreshTimer === null) {
+      // Visibility and text-only mode suspend the timer, not the signed URL lifetime.
+      this._scheduleFrameRefresh(this._linksExpireAt - now);
     }
   }
 
@@ -1681,8 +1685,11 @@ class RainRadarCard extends HTMLElement {
     const forecastData = this._config?.show_forecast
       ? forecastSamples(precipitation, forecastWindow)
       : [];
-    const timelineFrames = buildTimelineFrames(this._frames);
-    if (this._activeFrame >= timelineFrames.length) {
+    // Keep the cached selection for a return to the map, but render text from HA alone.
+    const usesFrames = this._usesFrames();
+    const radarMetadata = usesFrames ? this._radarMetadata : {};
+    const timelineFrames = usesFrames ? buildTimelineFrames(this._frames) : [];
+    if (usesFrames && this._activeFrame >= timelineFrames.length) {
       this._activeFrame = Math.max(0, timelineFrames.length - 1);
     }
     const activeFrame = timelineFrames[this._activeFrame] || null;
@@ -1705,8 +1712,10 @@ class RainRadarCard extends HTMLElement {
       forecastMinutesAvailable: availableForecastMinutes(forecastData),
       threshold,
       isUnavailable: !this._frames.length,
-      radarStatus: this._radarMetadata.radarStatus?.reason === "metadata_unavailable" ? this._radarMetadata.radarStatus : (selected?.attributes?.radar_status || this._radarMetadata.radarStatus || {}),
-      forecastStatus: selected?.attributes?.forecast_status || provider?.attributes?.forecast_status || this._radarMetadata.forecastStatus || {
+      radarStatus: radarMetadata.radarStatus?.reason === "metadata_unavailable"
+        ? radarMetadata.radarStatus
+        : selected?.attributes?.radar_status || radarMetadata.radarStatus || {},
+      forecastStatus: selected?.attributes?.forecast_status || provider?.attributes?.forecast_status || radarMetadata.forecastStatus || {
         status: precipitation?.attributes?.is_stale ? "stale" : provider?.attributes?.coverage_status || (main?.state === "unavailable" ? "temporarily_unavailable" : ["on", "off"].includes(main?.state) ? "ok" : "unknown"),
       },
       rainingSoon: main?.state === "on",
@@ -1714,7 +1723,7 @@ class RainRadarCard extends HTMLElement {
       height: Math.max(300, Number(this._config?.height || DEFAULT_CONFIG.height)),
       location: this._location,
       radarBounds: this._radarBounds,
-      radarMetadata: this._radarMetadata,
+      radarMetadata,
     };
   }
 

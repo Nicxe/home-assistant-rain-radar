@@ -670,6 +670,113 @@ test('text-only mode makes no frame requests or image preloads', async () => {
   assert.equal(calls, 0); assert.equal(images, 0); assert.equal(card._playing, false);
 });
 
+for (const mode of ['hidden', 'text only']) {
+  test(`returning from ${mode} renews links on the original deadline without extra fetches`, async () => {
+    const { card, timers, advance } = environment();
+    let calls = 0;
+    const h = hass(async () => payload(String(++calls)));
+    card.hass = h;
+    await settle();
+    const config = card._config;
+    card._setActiveFrame(1);
+    for (let pause = 1; pause <= 2; pause++) {
+      if (mode === 'hidden') card._setVisibility(true);
+      else card.setConfig({ ...config, show_map: false, show_timeline: false });
+      assert.equal(timers.size, 0);
+      advance(5000);
+      if (mode === 'hidden') card._setVisibility(false);
+      else card.setConfig(config);
+      await settle();
+      assert.equal(calls, 1);
+      assert.equal(timers.size, 1);
+      const [id, timer] = [...timers.entries()][0];
+      assert.equal(timer.delay, 9 * 60000 - pause * 5000);
+      card.hass = { ...h };
+      assert.ok(timers.has(id), 'ordinary HA updates must not reset the timer');
+      assert.equal(card._context().activeFrame.id, 'future');
+    }
+    const timer = [...timers.values()][0];
+    advance(timer.delay);
+    timer.callback();
+    await settle();
+    assert.equal(calls, 2);
+    assert.equal(timers.size, 1);
+    assert.equal(card._frames[0].image_url, '/signed/2');
+  });
+}
+
+test('returning after the renewal deadline immediately refreshes once', async () => {
+  const { card, timers, advance } = environment();
+  let calls = 0;
+  card.hass = hass(async () => payload(String(++calls)));
+  await settle();
+  card._setVisibility(true);
+  advance(11 * 60000);
+  card._setVisibility(false);
+  card.hass = { ...card._hass };
+  await settle();
+  assert.equal(calls, 2);
+  assert.equal(timers.size, 1);
+});
+
+test('text mode ignores a previous map failure but still shows genuine radar outages', async () => {
+  const { card, timers, advance } = environment();
+  let calls = 0;
+  const h = hass(async () => {
+    if (++calls === 2) throw Error('temporary');
+    return payload();
+  });
+  const entity = card._config.entity;
+  const update = (status) => {
+    const main = state('a', 'rain_soon', 'off', { radar_status: { status } });
+    card.hass = { ...h, states: { ...h.states, [entity]: main } };
+    card._syncSourceStatus(card._context(), 'SMHI');
+    return card.shadowRoot.querySelector('.radar-health').textContent;
+  };
+  update('ok');
+  await settle();
+  card._refreshFrames(true);
+  await settle();
+  assert.equal(card._context().radarStatus.reason, 'metadata_unavailable');
+  card.setConfig({ entity, show_map: false, show_timeline: false });
+  assert.match(update('ok'), /Radar: Tillgänglig/);
+  assert.doesNotMatch(card.shadowRoot.querySelector('.radar-times').textContent, /Nästa försök/);
+  assert.notEqual(card._context().radarMetadata.isStale, true);
+  assert.match(update('temporarily_unavailable'), /Tillfälligt otillgänglig/);
+  assert.match(update('ok'), /Radar: Tillgänglig/);
+  advance(3000);
+  assert.equal(timers.size, 0);
+  assert.equal(calls, 2);
+  card.setConfig({ entity, show_map: false, show_timeline: true });
+  assert.equal(card._context().radarStatus.reason, 'metadata_unavailable');
+  const timer = [...timers.values()][0];
+  assert.equal(timer.delay, 12000);
+  advance(timer.delay);
+  timer.callback();
+  await settle();
+  assert.equal(calls, 3);
+  assert.equal(card._context().radarStatus.status, 'ok');
+});
+
+test('a failed refresh is retried after a longer pause even with unexpired links', async () => {
+  const { card, timers, advance } = environment();
+  let calls = 0;
+  card.hass = hass(async () => {
+    if (++calls === 2) throw Error('temporary');
+    return payload(String(calls));
+  });
+  await settle();
+  card._refreshFrames(true);
+  await settle();
+  card._setVisibility(true);
+  advance(20000);
+  card._setVisibility(false);
+  await settle();
+  assert.equal(calls, 3);
+  assert.equal(card._frames[0].id, '3');
+  assert.equal(timers.size, 1);
+});
+
 test('reconnecting during retry delay schedules the remaining wait', async () => {
   const { card, timers, advance } = environment(); let calls = 0;
   card.hass = hass(async () => { if (++calls === 1) throw Error(); return payload(); }); await settle();
