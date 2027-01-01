@@ -36,14 +36,25 @@ statistics, automatically rewrite dashboards or silently create duplicate
 sensors. Review precipitation's provider-dependent meaning and data-age
 statistics separately instead of changing every numeric sensor together.
 
-Recorder reported an estimated total database size of 312.12 MiB. Per-integration
-usage was unavailable through the installed HA API. No reliable Rain Radar
-storage-saving figure can be inferred from that total or from JSON payload size.
-Measure per-entity rows and deduplicated attribute storage from a consistent,
-read-only backup before excluding attributes. In particular, excluding forecast
-samples could remove inputs used to reconstruct earlier forecasts even though
-current states and the bundled live card remain functional. No Recorder filters,
-retention, history attributes or statistics were changed during this stage.
+## Check Recorder usage before changing history
+
+Start with a fresh Recorder database usage report on versions that support it.
+An empty cached report can mean that usage has not been calculated yet. Match
+the current entity IDs and statistics IDs individually. A truncated report can
+omit smaller series and renamed entities may have older IDs.
+
+On 1 January 2027, a fresh report on Home Assistant Core 2026.12.4 included all
+nine current entities and four statistics series for one test location. It
+counted 27,135 retained states, 14,363 long-term statistics rows and 11,156
+short-term rows. Recorder attributed about 43 MiB to state attributes. Current
+precipitation and 12-hour rain risk together accounted for 51% of that estimate.
+This is one installation's retained history across multiple versions.
+
+Recorder estimates each entity's share of table storage. Shared attributes are
+apportioned across references. These figures cannot predict reclaimable space.
+Use a consistent offline snapshot for distinct attribute payload sizes. Excluding
+forecast samples could remove the data needed to reconstruct earlier forecasts.
+This stage keeps all filters, retention, history attributes and statistics intact.
 
 Reference: [Home Assistant sensor state classes](https://developers.home-assistant.io/docs/core/entity/sensor/#available-state-classes).
 

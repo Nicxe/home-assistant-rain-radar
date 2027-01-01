@@ -2003,7 +2003,7 @@ class RainRadarCard extends HTMLElement {
           100% { opacity: 0; transform: scale(2.1); }
         }
 
-        .map-status,
+        .map-status, .map-progress,
         .message {
           align-items: center;
           color: white;
@@ -2017,14 +2017,14 @@ class RainRadarCard extends HTMLElement {
           z-index: 2;
         }
 
-        .map-status {
+        .map-status, .map-progress {
           background: color-mix(in srgb, var(--card-background-color, #fff) 82%, transparent);
           color: var(--secondary-text-color);
           opacity: 0;
           transition: opacity 160ms ease;
         }
 
-        .map-status.show {
+        .map-status.show, .map-progress.show {
           opacity: 1;
         }
 
@@ -2208,6 +2208,10 @@ class RainRadarCard extends HTMLElement {
         .product-legend i { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border-radius: 2px; }
         button:focus-visible, [role="button"]:focus-visible, input:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+        @media (pointer: coarse) {
+          .controls button, .map-tool, .details-toggle { min-height: 44px; min-width: 44px; }
+          .controls input[type="range"] { height: 44px; margin: 0; min-width: 0; }
+        }
         @media (max-width: 520px) {
           .radar { height: clamp(280px, 85vw, 420px) !important; }
 
@@ -2250,7 +2254,10 @@ class RainRadarCard extends HTMLElement {
                   ></button>
                 </div>
               </div>
-              <div class="source-status" aria-live="polite"><div class="radar-health"></div><div class="forecast-health"></div></div>
+              <div class="source-status">
+                <div class="radar-source"><span class="radar-health" role="status"></span><span class="radar-times"></span></div>
+                <div class="forecast-source"><span class="forecast-health" role="status"></span><span class="forecast-times"></span></div>
+              </div>
               ${this._metaSectionHtml("inline")}
               <div class="details" hidden>
                 <div class="details-content">
@@ -2308,10 +2315,11 @@ class RainRadarCard extends HTMLElement {
       <div class="radar">
         <div class="radar-map" role="region" aria-label="${escapeHtml(this._t("map_keyboard"))}"></div>
         <div class="map-tools">
-          <button type="button" class="map-tool recenter" title="${escapeHtml(this._t("recenter_map"))}">
+          <button type="button" class="map-tool recenter" title="${escapeHtml(this._t("recenter_map"))}" aria-label="${escapeHtml(this._t("recenter_map"))}">
             <ha-icon icon="mdi:crosshairs-gps"></ha-icon>
           </button>
         </div>
+        <div class="map-progress"></div>
         <div class="map-status" role="status"></div>
         <div class="message">
           <div>${escapeHtml(this._t("data_unavailable"))}</div>
@@ -2344,13 +2352,13 @@ class RainRadarCard extends HTMLElement {
           <div class="timeline-segment forecast">Forecast</div>
         </div>
         <div class="controls">
-          <button type="button" class="play" title="${escapeHtml(this._t("play"))}">
+          <button type="button" class="play" title="${escapeHtml(this._t("play"))}" aria-label="${escapeHtml(this._t("play"))}">
             <ha-icon icon="mdi:play"></ha-icon>
           </button>
-          <button type="button" class="step-back" title="${escapeHtml(this._t("previous_frame"))}">
+          <button type="button" class="step-back" title="${escapeHtml(this._t("previous_frame"))}" aria-label="${escapeHtml(this._t("previous_frame"))}">
             <ha-icon icon="mdi:step-backward"></ha-icon>
           </button>
-          <button type="button" class="step-forward" title="${escapeHtml(this._t("next_frame"))}">
+          <button type="button" class="step-forward" title="${escapeHtml(this._t("next_frame"))}" aria-label="${escapeHtml(this._t("next_frame"))}">
             <ha-icon icon="mdi:step-forward"></ha-icon>
           </button>
           <input type="range" min="0" max="0" value="0" aria-label="${escapeHtml(this._t("timeline"))}">
@@ -2598,7 +2606,15 @@ class RainRadarCard extends HTMLElement {
     input.max = String(Math.max(0, timelineFrames.length - 1));
     input.value = String(this._activeFrame);
     input.disabled = !hasTimeline;
-    input.setAttribute("aria-valuetext", `${this._t(frameTypeKey(requestedFrame))} ${this._time(requestedFrame?.time, true)}`);
+    const description = [`${this._t(frameTypeKey(requestedFrame))} ${this._time(requestedFrame?.time, true)}`];
+    if (this._isMapVisible() && requestedFrame && activeFrame?.id !== requestedFrame.id) {
+      if (this._imageFailed) description.push(this._t("radar_unavailable"));
+      if (activeFrame) {
+        description.push(`${this._t("selected_image")} ${displayedType} ${this._time(activeFrame.time, true)}`);
+      }
+    }
+    const valueText = description.join(" · ");
+    if (input.getAttribute?.("aria-valuetext") !== valueText) input.setAttribute("aria-valuetext", valueText);
 
     const playButton = this.shadowRoot.querySelector(".play");
     playButton.disabled = !hasTimeline;
@@ -2646,7 +2662,7 @@ class RainRadarCard extends HTMLElement {
 
     container.classList.toggle("hide-provider-legend", !this._config.show_legend);
     this._ensureLeafletCssInShadowRoot();
-    if (!this._map) this._showMapStatus(this._t("map_loading"));
+    if (!this._map) this._showMapProgress(this._t("map_loading"));
 
     const L = await this._ensureLeaflet();
     if (token !== this._mapUpdateToken) return;
@@ -2881,7 +2897,7 @@ class RainRadarCard extends HTMLElement {
   async _renderRadarOverlay(L, context, layerKey, token, request) {
     const frame = context.activeFrame;
     this._imageFailed = false;
-    this._showMapStatus(this._t("radar_loading"));
+    this._showMapProgress(this._t("radar_loading"));
     let overlayEntry = null;
     try {
       overlayEntry = await this._prepareOverlayUrl(
@@ -3241,18 +3257,26 @@ class RainRadarCard extends HTMLElement {
     this._userMovedMap = false;
   }
 
+  _showMapProgress(message) {
+    // Layer loading repeats during playback. Only errors belong in the live region.
+    this._setMapMessage(".map-status", "");
+    this._setMapMessage(".map-progress", message);
+  }
+
   _showMapStatus(message) {
-    const status = this.shadowRoot?.querySelector(".map-status");
+    this._setMapMessage(".map-progress", "");
+    this._setMapMessage(".map-status", message);
+  }
+
+  _setMapMessage(selector, message) {
+    const status = this.shadowRoot?.querySelector(selector);
     if (!status) return;
-    status.textContent = message;
-    status.classList.add("show");
+    if (status.textContent !== message) status.textContent = message;
+    status.classList.toggle("show", Boolean(message));
   }
 
   _hideMapStatus() {
-    const status = this.shadowRoot?.querySelector(".map-status");
-    if (!status) return;
-    status.classList.remove("show");
-    status.textContent = "";
+    this._showMapStatus("");
   }
 
   _minZoom() {
@@ -3381,6 +3405,11 @@ class RainRadarCard extends HTMLElement {
         parts.push(this._t(validity.riskValue !== null ? "risk_available" : "risk_unavailable"));
       }
       if (quality.reason) parts.push(this._t(`reason_${quality.reason}`) === `reason_${quality.reason}` ? this._t("reason_provider") : this._t(`reason_${quality.reason}`));
+      // Keep time and age updates readable without re-announcing healthy sources.
+      const summary = parts.join(" · ");
+      if (element.textContent !== summary) element.textContent = summary;
+      this.shadowRoot.querySelector(`.${source}-source`).dataset.status = status;
+      parts.length = 0;
       if (source === "radar") {
         const latest = stateText(context.radarTime, null) || context.timelineFrames.filter((frame) => frame.kind === "observed").at(-1)?.time;
         if (parseTime(latest)) parts.push(`${this._t("latest_radar")} ${this._time(latest)}`);
@@ -3389,8 +3418,9 @@ class RainRadarCard extends HTMLElement {
       if (quality.last_success) parts.push(`${this._t("last_fetch")} ${this._time(quality.last_success)}`);
       if (quality.data_age_seconds != null) parts.push(`${this._t("data_age")} ${this._number(Math.max(0, quality.data_age_seconds / 60))} min`);
       if (quality.next_retry) parts.push(`${this._t("next_retry")} ${this._time(quality.next_retry)}`);
-      element.textContent = parts.join(" · ");
-      element.dataset.status = status;
+      const times = this.shadowRoot.querySelector(`.${source}-times`);
+      const detail = parts.length ? " · " + parts.join(" · ") : "";
+      if (times.textContent !== detail) times.textContent = detail;
     }
   }
 
@@ -3539,6 +3569,9 @@ class RainRadarCardEditor extends HTMLElement {
           min-height: 32px;
           min-width: 32px;
           padding: 0;
+        }
+        @media (pointer: coarse) {
+          .order-btn { min-height: 44px; min-width: 44px; }
         }
         .order-btn[disabled] {
           cursor: default;

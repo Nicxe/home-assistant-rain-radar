@@ -11,7 +11,7 @@ from homeassistant.components.http.const import KEY_HASS_USER
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 import pytest
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, MockGroup
 
 from custom_components.rain_radar.const import DOMAIN
 from custom_components.rain_radar.providers.models import (
@@ -269,9 +269,11 @@ async def test_http_card_access_follows_location_and_current_permissions(
     assert (await client.get(first)).status == 401
     assert (await client.get(second, headers=admin)).status == 200
     assert (await client.get(second, headers=reader)).status == 200
-    hass_read_only_user.mock_policy(
-        {"entities": {"entity_ids": {allowed: {"read": True}}}}
-    )
+    # Use Core's group changes and permission cache with an isolated test group.
+    group = MockGroup(name="North only")
+    group.policy = {"entities": {"entity_ids": {allowed: {"read": True}}}}
+    group.add_to_hass(hass)
+    await hass.auth.async_update_user(hass_read_only_user, group_ids=[group.id])
     response = await client.get(first, headers=reader)
     assert response.status == 200
     assert response.headers["Cache-Control"] == "no-store"
@@ -286,6 +288,15 @@ async def test_http_card_access_follows_location_and_current_permissions(
         await client.get(f"{second}/regnradar-nordic-obs-test/image", headers=reader)
     ).status == 404
     assert not south.runtime_data.client.calls
+
+    await hass.auth.async_update_user(hass_read_only_user, group_ids=[])
+    assert (await client.get(first, headers=reader)).status == 404
+    assert (await client.get(image_url)).status == 404
+    assert len(north.runtime_data.client.calls) == 1
+    await hass.auth.async_update_user(hass_read_only_user, group_ids=[group.id])
+    assert (await client.get(first, headers=reader)).status == 200
+    assert (await client.get(second, headers=reader)).status == 404
+
     # The metadata aggregates the whole location. A partial grant must not
     # reveal coordinates or mint fresh links. Re-check even an existing link.
     extra = registry.async_get_or_create("sensor", DOMAIN, "new", config_entry=north)

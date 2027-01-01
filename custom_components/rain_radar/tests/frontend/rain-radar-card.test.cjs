@@ -170,7 +170,9 @@ test('source health distinguishes fresh radar and forecast failure without hidin
   card.hass = current; await settle();
   Card.prototype._syncSourceStatus.call(card, card._context(), 'DMI');
   assert.match(card.shadowRoot.querySelector('.radar-health').textContent, /Tillgänglig/);
-  assert.match(card.shadowRoot.querySelector('.forecast-health').textContent, /Tillfälligt otillgänglig.*upptagen.*Nästa försök/);
+  assert.match(card.shadowRoot.querySelector('.forecast-health').textContent, /Tillfälligt otillgänglig.*upptagen/);
+  assert.match(card.shadowRoot.querySelector('.forecast-times').textContent, /Nästa försök/);
+  assert.equal(card.shadowRoot.querySelector('.forecast-source').dataset.status, 'temporarily_unavailable');
   assert.equal(card._context().isUnavailable, false);
 });
 
@@ -804,3 +806,70 @@ for (const [language, map, title, unknown] of [
     assert.deepEqual(Array.from(arrival.selector.select.options, (option) => option.value), ['auto', 'minutes', 'duration', 'time', 'duration_time']);
   });
 }
+
+test('the slider distinguishes the requested forecast from a retained observation on failure', async () => {
+  const { card } = environment();
+  card.hass = hass(async () => payload()); await settle();
+  card._isMapVisible = () => true;
+  const context = card._context();
+  const [observation, forecast] = context.timelineFrames;
+  card._displayedFrame = observation;
+  card._activeFrame = 1;
+  const value = () => card.shadowRoot.querySelector("input[type='range']").attributes['aria-valuetext'];
+  card._syncFrameUi(forecast, context);
+  assert.ok(value().includes(card._time(forecast.time, true)));
+  assert.ok(value().includes(card._time(observation.time, true)));
+  assert.match(value(), /Visad bild.*Observation/);
+  card._imageFailed = true;
+  card._syncFrameUi(forecast, context);
+  assert.match(value(), /Radarlagret är otillgängligt/);
+  card._imageFailed = false;
+  card._displayedFrame = forecast;
+  card._syncFrameUi(forecast, context);
+  assert.ok(!value().includes(card._time(observation.time, true)));
+  assert.doesNotMatch(value(), /Visad bild|otillgängligt/);
+  card._isMapVisible = () => false;
+  card._displayedFrame = null;
+  card._syncFrameUi(observation, context);
+  assert.doesNotMatch(value(), /Laddar|Visad bild/);
+});
+
+test('elapsed minutes do not rewrite the live health label', () => {
+  const {card} = environment();
+  const label = card.shadowRoot.querySelector('.radar-health');
+  let writes = 0, content = '';
+  Object.defineProperty(label, 'textContent', {get: () => content, set(value) { content = value; writes++; }});
+  const update = (age, status) => card._syncSourceStatus({
+    radarStatus: {status, data_age_seconds: age}, forecastStatus:{}, timelineFrames:[]
+  }, 'SMHI');
+  update(120, 'ok'); update(180, 'ok');
+  assert.equal(writes, 1);
+  assert.match(card.shadowRoot.querySelector('.radar-times').textContent, /3 min/);
+  update(1900, 'stale');
+  assert.equal(writes, 2);
+});
+
+test('frame loading stays out of live regions while a map error is announced once', () => {
+  const {card} = environment();
+  const html = card._mapBlockHtml();
+  assert.match(html, /class="map-status" role="status"/);
+  assert.match(html, /class="map-progress"/);
+  const alert = card.shadowRoot.querySelector('.map-status');
+  let writes = 0, content = '';
+  Object.defineProperty(alert, 'textContent', {get: () => content, set(value) {content=value;writes++;}});
+  card._showMapProgress('Loading');
+  assert.equal(writes, 0);
+  card._showMapStatus('Error'); card._showMapStatus('Error');
+  assert.equal(writes, 1);
+  card._hideMapStatus();
+  assert.equal(content, '');
+});
+
+test('all icon buttons have localized explicit names before interaction', () => {
+  const {card} = environment();
+  card._hass = {locale:{language:'sv'}};
+  const html = card._mapBlockHtml() + card._timelineBlockHtml();
+  for (const key of ['play','previous_frame','next_frame','recenter_map']) {
+    assert.ok(html.includes('aria-label="' + card._t(key) + '"'), key);
+  }
+});

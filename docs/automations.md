@@ -43,6 +43,30 @@ The tests include stale data, incomplete data, normal transitions, interruptions
 and a target already in the desired state. They send no notifications and do
 not operate real devices.
 
+## Notify only on a confirmed numeric crossing
+
+An entry reload can briefly make a risk value unavailable. For example, a
+reading of 70% can return at 70% after the interruption. If your notification
+requires a confirmed crossing, use a numeric state trigger **above 60** on
+your rain risk sensor. Add this template condition in the automation editor.
+
+```jinja
+{{ trigger.from_state is not none
+   and is_number(trigger.from_state.state)
+   and trigger.from_state.attributes.get('is_stale') == false
+   and trigger.from_state.attributes.get('window_complete') == true
+   and trigger.to_state.attributes.get('is_stale') == false
+   and trigger.to_state.attributes.get('window_complete') == true }}
+```
+
+The example requires a known previous value and fresh, complete forecasts
+on both sides of the threshold. It suppresses the first high value after a
+gap, even when risk really rose during the interruption. A new notification
+requires a return to 60 or below followed by another rise above 60. Use this
+only for notifications where missing that first warning is acceptable. The
+condition depends on the numeric trigger's state objects. Test with actual
+state transitions in a test instance instead of running the actions manually.
+
 ## Interpret values and status together
 
 - A complete, known dry window can give `off`. Missing values give `unknown`;
