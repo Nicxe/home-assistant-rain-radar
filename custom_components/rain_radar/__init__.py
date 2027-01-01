@@ -7,8 +7,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.core import HomeAssistant, callback
 import homeassistant.helpers.config_validation as cv
 
 from .api import RainRadarApiClient
@@ -51,6 +50,36 @@ from .views import async_register_http_views
 _LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+@dataclass(slots=True)
+class _RadarClients:
+    """Only public, location-independent radar requests are shared here."""
+
+    metadata: RainRadarApiClient
+    images: RainRadarApiClient
+    users: int = 0
+
+
+def _acquire_radar_clients(hass: HomeAssistant, entry: ConfigEntry) -> _RadarClients:
+    key = f"{DOMAIN}_radar_clients"
+    shared = hass.data.get(key)
+    if shared is None:
+        shared = hass.data[key] = _RadarClients(
+            RainRadarApiClient(hass, DEFAULT_CONTACT),
+            RainRadarApiClient(hass, DEFAULT_CONTACT),
+        )
+    shared.users += 1
+
+    @callback
+    def release() -> None:
+        shared.users -= 1
+        if not shared.users:
+            # Drop the caches, but let shielded requests with consumers finish.
+            hass.data.pop(key, None)
+
+    entry.async_on_unload(release)
+    return shared
 
 
 @dataclass(slots=True)
@@ -98,8 +127,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: RainRadarConfigEntry) ->
 
     options = _entry_options(hass, entry)
     location = _entry_location(hass, entry)
-    client = RainRadarApiClient(hass, options.contact)
-    provider = _entry_provider(client, entry)
+    radar = _acquire_radar_clients(hass, entry)
+    provider = RegnradarProvider(
+        radar.metadata,
+        forecast_provider=_forecast_provider_for(
+            RainRadarApiClient(hass, options.contact), options.forecast_provider
+        ),
+    )
     coordinator = RainRadarCoordinator(
         hass,
         config_entry=entry,
@@ -108,14 +142,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: RainRadarConfigEntry) ->
         options=options,
     )
 
-    try:
-        await coordinator.async_config_entry_first_refresh()
-    except Exception as err:
-        _LOGGER.debug("First refresh failed for %s: %s", entry.title, err)
-        raise ConfigEntryNotReady from err
+    await coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = RainRadarRuntimeData(
-        client=client,
+        client=radar.images,
         provider=provider,
         coordinator=coordinator,
         options=options,
@@ -190,18 +220,6 @@ def _entry_options(hass: HomeAssistant, entry: ConfigEntry) -> RainRadarOptions:
                     DEFAULT_RAIN_RISK_HORIZON_HOURS,
                 ),
             )
-        ),
-    )
-
-
-def _entry_provider(
-    client: RainRadarApiClient,
-    entry: ConfigEntry,
-) -> RegnradarProvider:
-    return RegnradarProvider(
-        client,
-        forecast_provider=_forecast_provider_for(
-            client, _entry_forecast_provider(entry)
         ),
     )
 

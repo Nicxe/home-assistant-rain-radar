@@ -352,3 +352,76 @@ async def test_smhi_missing_sentinel_breaks_partial_dry_coverage(freezer):
     assert forecast.window_complete is False
     assert risk.max_probability is None
     assert risk.window_complete is False
+
+
+@pytest.mark.parametrize("kind", ["met", "smhi"])
+async def test_zero_threshold_does_not_make_dry_intervals_rainy(kind, freezer):
+    freezer.move_to(NOW)
+    result = await _provider(kind, [0.0] * 14).async_get_precipitation_forecast(
+        LOCATION, replace(_options(), rain_threshold=0)
+    )
+    assert result.rain_now is False
+    assert result.rain_soon is False
+    assert result.rain_arrival_minutes is None
+
+
+@pytest.mark.parametrize("horizon", [1, 12, 24])
+@pytest.mark.parametrize("age", [0, 82, 180])
+async def test_smhi_request_covers_elapsed_time_and_cache_drift(horizon, age, freezer):
+    from custom_components.rain_radar.providers.smhi import _timeseries_count
+
+    freezer.move_to("2026-12-31T23:59:00Z")
+    options = replace(_options(), rain_risk_horizon_hours=horizon)
+    now = datetime.now(UTC)
+    start = now.replace(minute=0) - timedelta(minutes=age)
+    payload = {
+        "createdTime": now.isoformat(),
+        "timeSeries": [
+            {
+                "time": (start + timedelta(hours=i)).isoformat(),
+                "intervalParametersStartTime": (
+                    start + timedelta(hours=i - 1)
+                ).isoformat(),
+                "data": {
+                    "precipitation_amount_mean": 0,
+                    "probability_of_precipitation": 25,
+                },
+            }
+            for i in range(_timeseries_count(options))
+        ],
+    }
+    client = SmhiClient(payload)
+    provider = SmhiProvider(client)
+    freezer.tick(timedelta(minutes=15))
+    result = await provider.async_get_rain_risk(LOCATION, options)
+    assert result.window_complete is True
+    assert result.covered_until >= datetime.now(UTC) + timedelta(hours=horizon)
+    assert len(client.calls) == 1
+
+
+async def test_smhi_multi_hour_amount_is_not_an_hourly_rate(freezer):
+    freezer.move_to(NOW)
+    payload = _smhi([0.3])
+    payload["timeSeries"][0]["time"] = (
+        NOW + timedelta(hours=2, minutes=30)
+    ).isoformat()
+    provider = SmhiProvider(SmhiClient(payload))
+    forecast = await provider.async_get_precipitation_forecast(LOCATION, _options())
+    risk = await provider.async_get_rain_risk(LOCATION, _options())
+    assert forecast.current_precipitation == pytest.approx(0.1)
+    assert forecast.resolution_minutes == 180
+    assert risk.hourly[0].precipitation_amount == 0.3
+
+
+async def test_reported_coverage_stops_at_missing_probability(freezer):
+    freezer.move_to(NOW)
+    payload = _smhi([0, 0, 0])
+    for i, sample in enumerate(payload["timeSeries"]):
+        sample["data"]["probability_of_precipitation"] = None if i == 1 else 70
+    result = await SmhiProvider(SmhiClient(payload)).async_get_rain_risk(
+        LOCATION, _options()
+    )
+    assert result.covered_from == NOW - timedelta(minutes=30)
+    assert result.covered_until == NOW + timedelta(minutes=30)
+    assert result.max_probability == 70
+    assert result.window_complete is False

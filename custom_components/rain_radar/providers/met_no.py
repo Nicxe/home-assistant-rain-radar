@@ -92,16 +92,15 @@ def _clamp_probability(value: Any) -> int | None:
 
 
 def _coverage_from_payload(payload: dict[str, Any]) -> CoverageStatus:
-    serialized = str(payload).lower()
-    if "outside" in serialized and "coverage" in serialized:
-        return CoverageStatus.OUTSIDE_COVERAGE
-    if "no radar coverage" in serialized:
-        return CoverageStatus.OUTSIDE_COVERAGE
-    if ("radar_coverage" in serialized or "radarcoverage" in serialized) and (
-        "ok" in serialized or "true" in serialized
-    ):
-        return CoverageStatus.OK
-    return CoverageStatus.OK
+    value = _get(payload, "properties", "meta", "radar_coverage")
+    if value is not None and not isinstance(value, str):
+        return CoverageStatus.UNKNOWN
+    return {
+        None: CoverageStatus.OK,
+        "ok": CoverageStatus.OK,
+        "temporarily unavailable": CoverageStatus.TEMPORARILY_UNAVAILABLE,
+        "no coverage": CoverageStatus.OUTSIDE_COVERAGE,
+    }.get(value, CoverageStatus.UNKNOWN)
 
 
 class MetNoProvider:
@@ -178,6 +177,7 @@ class MetNoProvider:
         payload, cache = await self.client.async_get_json(
             "met_no_locationforecast",
             MET_NO_LOCATIONFORECAST_COMPLETE_URL,
+            minimum_interval=3 * 60 * 60,
             params={
                 "lat": round(location.latitude, 4),
                 "lon": round(location.longitude, 4),
@@ -220,7 +220,9 @@ class MetNoProvider:
                 request_timeout=10,
             )
         except Exception as err:  # noqa: BLE001
-            _LOGGER.debug("Unable to fetch MET radar frame metadata: %s", err)
+            _LOGGER.debug(
+                "Unable to fetch MET radar frame metadata: %s", type(err).__name__
+            )
             return RadarFrameSet(
                 animation_url=MET_NO_RADAR_ANIMATION_URL,
                 image_size=_NORDIC_RADAR_IMAGE_SIZE,
@@ -240,7 +242,9 @@ class MetNoProvider:
             )
             bounds = _parse_radar_bounds(locations_payload)
         except Exception as err:  # noqa: BLE001
-            _LOGGER.debug("Unable to fetch MET radar area metadata: %s", err)
+            _LOGGER.debug(
+                "Unable to fetch MET radar area metadata: %s", type(err).__name__
+            )
 
         frames = _parse_radar_frames(payload)
         latest_time = max(

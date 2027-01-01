@@ -15,19 +15,25 @@ from custom_components.rain_radar.const import (
 from custom_components.rain_radar.diagnostics import async_get_config_entry_diagnostics
 
 
-async def test_diagnostics_redact_contact_and_round_location(
+async def test_diagnostics_redact_contact_and_location(
     hass: HomeAssistant,
     rain_radar_config_entry,
 ) -> None:
     """Test diagnostics redaction."""
     rain_radar_config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        rain_radar_config_entry,
+        data={**rain_radar_config_entry.data, "contact": "private@example.test"},
+    )
     diagnostics = await async_get_config_entry_diagnostics(
         hass, rain_radar_config_entry
     )
 
     assert diagnostics["entry"]["data"][CONF_CONTACT] == "**REDACTED**"
-    assert diagnostics["entry"]["data"][CONF_LATITUDE] == 59.33
-    assert diagnostics["entry"]["data"][CONF_LONGITUDE] == 18.07
+    assert diagnostics["entry"]["data"][CONF_LATITUDE] == "**REDACTED**"
+    assert diagnostics["entry"]["data"][CONF_LONGITUDE] == "**REDACTED**"
+    assert diagnostics["entry"]["title"] == "**REDACTED**"
+    assert diagnostics["entry"]["data"]["name"] == "**REDACTED**"
     assert diagnostics["provider"]["radar_area"] == DEFAULT_RADAR_AREA
 
 

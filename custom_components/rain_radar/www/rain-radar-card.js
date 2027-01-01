@@ -1,9 +1,647 @@
+const EDITOR_TRANSLATIONS = {
+  "sv": {
+    "Entity": "Rain Radar-plats (entitet)",
+    "Title": "Rubrik",
+    "Show icon": "Visa ikon",
+    "Status background": "Statusbakgrund",
+    "Show map": "Visa karta",
+    "Show radar legend and attribution": "Visa radarförklaring och källor",
+    "Show provider info panel": "Visa källinformation",
+    "Show location marker": "Visa platsmarkör",
+    "Show map zoom controls": "Visa zoomknappar",
+    "Allow scroll wheel zoom": "Tillåt zoom med rullhjul",
+    "Default zoom": "Standardzoom",
+    "Minimum zoom": "Minsta zoom",
+    "Maximum zoom": "Största zoom",
+    "Forecast window": "Prognosfönster",
+    "Arrival format": "Ankomstformat",
+    "Auto": "Automatiskt",
+    "Minutes": "Minuter",
+    "Hours and minutes": "Timmar och minuter",
+    "Clock time": "Klockslag",
+    "Hours, minutes and time": "Timmar, minuter och klockslag",
+    "Radar opacity": "Radarns opacitet",
+    "Coverage opacity": "Täckningens opacitet",
+    "Animation frame interval (ms)": "Tid mellan bilder (ms)",
+    "Default animation mode": "Animation vid start",
+    "Paused": "Pausad",
+    "Playing": "Spelar",
+    "Map height": "Karthöjd",
+    "Attributes and details": "Attribut och detaljer",
+    "Details": "Detaljer",
+    "Move up": "Flytta upp",
+    "Move down": "Flytta ned",
+    "Status": "Status",
+    "Arrival": "Ankomst",
+    "Precipitation": "Nederbörd",
+    "Rain risk": "Regnrisk",
+    "Latest radar": "Senaste radar",
+    "Coverage": "Täckning",
+    "Provider": "Källa",
+    "Forecast": "Prognos",
+    "Timeline": "Tidslinje",
+    "Map": "Karta"
+  },
+  "da": {
+    "Entity": "Rain Radar-placering (entitet)",
+    "Title": "Titel",
+    "Show icon": "Vis ikon",
+    "Status background": "Statusbaggrund",
+    "Show map": "Vis kort",
+    "Show radar legend and attribution": "Vis radarforklaring og kilder",
+    "Show provider info panel": "Vis kildeinformation",
+    "Show location marker": "Vis placeringsmarkør",
+    "Show map zoom controls": "Vis zoomknapper",
+    "Allow scroll wheel zoom": "Tillad zoom med rullehjul",
+    "Default zoom": "Standardzoom",
+    "Minimum zoom": "Mindste zoom",
+    "Maximum zoom": "Største zoom",
+    "Forecast window": "Prognosevindue",
+    "Arrival format": "Ankomstformat",
+    "Auto": "Automatisk",
+    "Minutes": "Minutter",
+    "Hours and minutes": "Timer og minutter",
+    "Clock time": "Klokkeslæt",
+    "Hours, minutes and time": "Timer, minutter og klokkeslæt",
+    "Radar opacity": "Radarens opacitet",
+    "Coverage opacity": "Dækningens opacitet",
+    "Animation frame interval (ms)": "Tid mellem billeder (ms)",
+    "Default animation mode": "Animation ved start",
+    "Paused": "På pause",
+    "Playing": "Afspiller",
+    "Map height": "Korthøjde",
+    "Attributes and details": "Attributter og detaljer",
+    "Details": "Detaljer",
+    "Move up": "Flyt op",
+    "Move down": "Flyt ned",
+    "Status": "Status",
+    "Arrival": "Ankomst",
+    "Precipitation": "Nedbør",
+    "Rain risk": "Regnrisiko",
+    "Latest radar": "Seneste radar",
+    "Coverage": "Dækning",
+    "Provider": "Kilde",
+    "Forecast": "Prognose",
+    "Timeline": "Tidslinje",
+    "Map": "Kort"
+  },
+  "nb": {
+    "Entity": "Rain Radar-sted (entitet)",
+    "Title": "Tittel",
+    "Show icon": "Vis ikon",
+    "Status background": "Statusbakgrunn",
+    "Show map": "Vis kart",
+    "Show radar legend and attribution": "Vis radarforklaring og kilder",
+    "Show provider info panel": "Vis kildeinformasjon",
+    "Show location marker": "Vis stedsmarkør",
+    "Show map zoom controls": "Vis zoomknapper",
+    "Allow scroll wheel zoom": "Tillat zoom med rullehjul",
+    "Default zoom": "Standardzoom",
+    "Minimum zoom": "Minste zoom",
+    "Maximum zoom": "Største zoom",
+    "Forecast window": "Varselvindu",
+    "Arrival format": "Ankomstformat",
+    "Auto": "Automatisk",
+    "Minutes": "Minutter",
+    "Hours and minutes": "Timer og minutter",
+    "Clock time": "Klokkeslett",
+    "Hours, minutes and time": "Timer, minutter og klokkeslett",
+    "Radar opacity": "Radarens opasitet",
+    "Coverage opacity": "Dekningens opasitet",
+    "Animation frame interval (ms)": "Tid mellom bilder (ms)",
+    "Default animation mode": "Animasjon ved start",
+    "Paused": "På pause",
+    "Playing": "Spiller av",
+    "Map height": "Karthøyde",
+    "Attributes and details": "Attributter og detaljer",
+    "Details": "Detaljer",
+    "Move up": "Flytt opp",
+    "Move down": "Flytt ned",
+    "Status": "Status",
+    "Arrival": "Ankomst",
+    "Precipitation": "Nedbør",
+    "Rain risk": "Regnrisiko",
+    "Latest radar": "Siste radar",
+    "Coverage": "Dekning",
+    "Provider": "Kilde",
+    "Forecast": "Varsel",
+    "Timeline": "Tidslinje",
+    "Map": "Kart"
+  },
+  "fi": {
+    "Entity": "Rain Radar -sijainti (entiteetti)",
+    "Title": "Otsikko",
+    "Show icon": "Näytä kuvake",
+    "Status background": "Tilan taustaväri",
+    "Show map": "Näytä kartta",
+    "Show radar legend and attribution": "Näytä tutkan selite ja lähteet",
+    "Show provider info panel": "Näytä lähdetiedot",
+    "Show location marker": "Näytä sijaintimerkki",
+    "Show map zoom controls": "Näytä zoomauspainikkeet",
+    "Allow scroll wheel zoom": "Salli zoomaus hiiren rullalla",
+    "Default zoom": "Oletuszoomaus",
+    "Minimum zoom": "Pienin zoomaus",
+    "Maximum zoom": "Suurin zoomaus",
+    "Forecast window": "Ennustejakso",
+    "Arrival format": "Saapumisajan muoto",
+    "Auto": "Automaattinen",
+    "Minutes": "Minuutit",
+    "Hours and minutes": "Tunnit ja minuutit",
+    "Clock time": "Kellonaika",
+    "Hours, minutes and time": "Tunnit, minuutit ja kellonaika",
+    "Radar opacity": "Tutkan peittävyys",
+    "Coverage opacity": "Peittoalueen peittävyys",
+    "Animation frame interval (ms)": "Kuvien välinen aika (ms)",
+    "Default animation mode": "Animaation oletustila",
+    "Paused": "Keskeytetty",
+    "Playing": "Toistetaan",
+    "Map height": "Kartan korkeus",
+    "Attributes and details": "Attribuutit ja tiedot",
+    "Details": "Tiedot",
+    "Move up": "Siirrä ylös",
+    "Move down": "Siirrä alas",
+    "Status": "Tila",
+    "Arrival": "Saapuminen",
+    "Precipitation": "Sademäärä",
+    "Rain risk": "Saderiski",
+    "Latest radar": "Viimeisin tutka",
+    "Coverage": "Peittoalue",
+    "Provider": "Lähde",
+    "Forecast": "Ennuste",
+    "Timeline": "Aikajana",
+    "Map": "Kartta"
+  }
+};
+
+const CARD_TRANSLATIONS = {
+  "en": {
+    "quality_partial": "Partially available",
+    "point_available": "Short-term forecast available",
+    "point_unavailable": "Short-term forecast unavailable",
+    "risk_available": "Rain risk data available",
+    "risk_unavailable": "Rain risk data unavailable",
+    "no_arrival_within": "No rain arrival within",
+    "partial_window": "Incomplete time window",
+    "reason_stale_data": "The weather data is too old",
+    "reason_incomplete_window": "Forecast data does not cover the whole time window",
+    "reason_missing_timestamp": "The provider has not supplied an observation time",
+    "reason_no_frames": "No radar images are available",
+    "reason_missing_data": "Weather data is missing",
+    "reason_outside_coverage": "The location is outside the provider coverage",
+    "reason_missing_precipitation": "Precipitation values are missing",
+    "reason_missing_probability": "Rain probability values are missing",
+    "reason_timeout": "The provider did not respond in time",
+    "reason_network": "Could not connect to the provider",
+    "reason_network_error": "Could not connect to the provider",
+    "reason_invalid_response": "The provider returned unreadable data",
+    "reason_request_failed": "The provider request failed",
+    "last_attempt": "Last attempt",
+    "tiles_unavailable": "Map tiles unavailable",
+    "radar_loading": "Loading radar layer",
+    "radar_unavailable": "Radar layer unavailable",
+    "radar": "Radar",
+    "observation": "Observation",
+    "radar_forecast": "Radar forecast",
+    "waiting": "Waiting",
+    "now": "Now",
+    "selected_image": "Displayed image",
+    "sources_licenses": "Sources and licences",
+    "reason_scheduled_refresh": "Waiting for the permitted provider request time",
+    "approximately": "Approximately",
+    "pause": "Pause",
+    "location": "Selected location",
+    "map_failed": "Map failed to load",
+    "map_loading": "Loading map",
+    "no_rain_forecast": "No rain forecast",
+    "threshold_wet": "Rain above the selected threshold expected",
+    "threshold_dry": "No rain above the selected threshold expected",
+    "threshold_method": "Threshold result, not probability",
+    "quality_ok": "Available",
+    "quality_stale": "Old data",
+    "fallback_data": "Cached forecast",
+    "covered_until": "Covered until",
+    "reason_missing_region": "The regional image feed is missing",
+    "quality_temporarily_unavailable": "Temporarily unavailable",
+    "quality_outside_coverage": "Outside coverage",
+    "quality_unknown": "Unknown",
+    "last_fetch": "Last successful fetch",
+    "data_age": "Data age",
+    "next_retry": "Next attempt",
+    "reason_server_busy": "Provider is busy",
+    "reason_rate_limited": "Provider request limit",
+    "reason_metadata_unavailable": "Radar metadata could not be refreshed",
+    "reason_provider": "Provider data unavailable or incomplete",
+    "coverage_legend": "Shading indicates coverage. Areas without data do not mean no rain.",
+    "provider_colors": "Provider radar colours. No verified intensity scale. Shading indicates coverage, not rain.",
+    "default_title": "Rain risk",
+    "status": "Status",
+    "arrival": "Arrival",
+    "precipitation": "Precipitation",
+    "risk": "Rain risk",
+    "latest_radar": "Latest radar",
+    "coverage": "Coverage",
+    "provider": "Provider",
+    "forecast": "Forecast",
+    "timeline": "Timeline",
+    "map": "Map",
+    "rain_soon": "Rain soon",
+    "no_rain_soon": "No rain soon",
+    "rain_unknown": "Rain status unknown",
+    "coverage_active": "Regional radar images available",
+    "coverage_unknown": "Coverage unknown",
+    "stale_radar": "- stale radar data",
+    "forecast_data": "Forecast data",
+    "forecast_unavailable": "No forecast data",
+    "unknown": "Unknown",
+    "show_details": "Show details",
+    "hide_details": "Hide details",
+    "recenter_map": "Recenter map",
+    "data_unavailable": "Rain Radar data is unavailable for this location right now.",
+    "data_from_met": "Data from MET Norway",
+    "play": "Play",
+    "previous_frame": "Previous frame",
+    "next_frame": "Next frame",
+    "zoom_in": "Zoom in",
+    "zoom_out": "Zoom out",
+    "map_keyboard": "Weather map. Use arrow keys to pan and plus or minus to zoom."
+  },
+  "sv": {
+    "quality_partial": "Delvis tillgänglig",
+    "point_available": "Korttidsprognos tillgänglig",
+    "point_unavailable": "Korttidsprognos saknas",
+    "risk_available": "Regnriskdata tillgängliga",
+    "risk_unavailable": "Regnriskdata saknas",
+    "no_arrival_within": "Ingen regnankomst inom",
+    "partial_window": "Ofullständigt tidsfönster",
+    "reason_stale_data": "Väderdata är för gamla",
+    "reason_incomplete_window": "Prognosen täcker inte hela tidsfönstret",
+    "reason_missing_timestamp": "Leverantören saknar observationstid",
+    "reason_no_frames": "Inga radarbilder finns tillgängliga",
+    "reason_missing_data": "Väderdata saknas",
+    "reason_outside_coverage": "Platsen ligger utanför leverantörens täckning",
+    "reason_missing_precipitation": "Nederbördsvärden saknas",
+    "reason_missing_probability": "Värden för regnsannolikhet saknas",
+    "reason_timeout": "Leverantören svarade inte i tid",
+    "reason_network": "Kunde inte ansluta till leverantören",
+    "reason_network_error": "Kunde inte ansluta till leverantören",
+    "reason_invalid_response": "Leverantören skickade data som inte kunde läsas",
+    "reason_request_failed": "Hämtningen från leverantören misslyckades",
+    "last_attempt": "Senaste försök",
+    "tiles_unavailable": "Kartbilder saknas",
+    "radar_loading": "Laddar radarlager",
+    "radar_unavailable": "Radarlagret är otillgängligt",
+    "radar": "Radar",
+    "observation": "Observation",
+    "radar_forecast": "Radarprognos",
+    "waiting": "Väntar",
+    "now": "Nu",
+    "selected_image": "Visad bild",
+    "sources_licenses": "Källor och licenser",
+    "reason_scheduled_refresh": "Väntar på tillåten tid för nästa leverantörsanrop",
+    "approximately": "Cirka",
+    "pause": "Pausa",
+    "location": "Vald plats",
+    "map_failed": "Kartan kunde inte laddas",
+    "map_loading": "Laddar karta",
+    "no_rain_forecast": "Inget regn väntas",
+    "threshold_wet": "Regn över vald tröskel väntas",
+    "threshold_dry": "Inget regn över vald tröskel väntas",
+    "threshold_method": "Tröskelutfall, inte sannolikhet",
+    "quality_ok": "Tillgänglig",
+    "quality_stale": "Gamla data",
+    "fallback_data": "Reservprognos",
+    "covered_until": "Täckt till",
+    "reason_missing_region": "Det regionala bildflödet saknas",
+    "quality_temporarily_unavailable": "Tillfälligt otillgänglig",
+    "quality_outside_coverage": "Utanför täckning",
+    "quality_unknown": "Okänd",
+    "last_fetch": "Senast hämtad",
+    "data_age": "Datans ålder",
+    "next_retry": "Nästa försök",
+    "reason_server_busy": "Leverantören är upptagen",
+    "reason_rate_limited": "Leverantörens anropsgräns",
+    "reason_metadata_unavailable": "Radarmetadata kunde inte uppdateras",
+    "reason_provider": "Leverantörsdata saknas eller är ofullständiga",
+    "coverage_legend": "Skuggning visar täckning. Områden utan data betyder inte uppehåll.",
+    "provider_colors": "Leverantörens radarfärger. Ingen verifierad intensitetsskala. Skuggning visar täckning, inte regn.",
+    "default_title": "Risk för regn",
+    "status": "Status",
+    "arrival": "Ankomst",
+    "precipitation": "Nederbörd",
+    "risk": "Regnrisk",
+    "latest_radar": "Senaste radar",
+    "coverage": "Täckning",
+    "provider": "Källa",
+    "forecast": "Prognos",
+    "timeline": "Tidslinje",
+    "map": "Karta",
+    "rain_soon": "Regn snart",
+    "no_rain_soon": "Inget regn snart",
+    "rain_unknown": "Regnstatus okänd",
+    "coverage_active": "Regionala radarbilder tillgängliga",
+    "coverage_unknown": "Täckning okänd",
+    "stale_radar": "- gammal radardata",
+    "forecast_data": "Prognosdata",
+    "forecast_unavailable": "Ingen prognosdata",
+    "unknown": "Okänt",
+    "show_details": "Visa detaljer",
+    "hide_details": "Dölj detaljer",
+    "recenter_map": "Centrera kartan",
+    "data_unavailable": "Rain Radar-data är inte tillgänglig för den här platsen just nu.",
+    "data_from_met": "Data från MET Norway",
+    "play": "Spela",
+    "previous_frame": "Föregående bild",
+    "next_frame": "Nästa bild",
+    "zoom_in": "Zooma in",
+    "zoom_out": "Zooma ut",
+    "map_keyboard": "Väderkarta. Använd piltangenterna för att flytta och plus eller minus för att zooma."
+  },
+  "da": {
+    "quality_partial": "Delvist tilgængelig",
+    "point_available": "Korttidsprognose tilgængelig",
+    "point_unavailable": "Korttidsprognose utilgængelig",
+    "risk_available": "Data om regnrisiko tilgængelige",
+    "risk_unavailable": "Data om regnrisiko utilgængelige",
+    "no_arrival_within": "Ingen regn forventes inden for",
+    "partial_window": "Ufuldstændigt tidsrum",
+    "reason_stale_data": "Vejrdata er for gamle",
+    "reason_incomplete_window": "Prognosen dækker ikke hele tidsrummet",
+    "reason_missing_timestamp": "Leverandøren har ikke angivet et observationstidspunkt",
+    "reason_no_frames": "Ingen radarbilleder er tilgængelige",
+    "reason_missing_data": "Vejrdata mangler",
+    "reason_outside_coverage": "Placeringen er uden for leverandørens dækning",
+    "reason_missing_precipitation": "Nedbørsværdier mangler",
+    "reason_missing_probability": "Værdier for regnsandsynlighed mangler",
+    "reason_timeout": "Leverandøren svarede ikke i tide",
+    "reason_network": "Kunne ikke oprette forbindelse til leverandøren",
+    "reason_network_error": "Kunne ikke oprette forbindelse til leverandøren",
+    "reason_invalid_response": "Leverandøren returnerede ulæselige data",
+    "reason_request_failed": "Anmodningen til leverandøren mislykkedes",
+    "last_attempt": "Seneste forsøg",
+    "tiles_unavailable": "Kortfliser utilgængelige",
+    "radar_loading": "Indlæser radarlag",
+    "radar_unavailable": "Radarlag utilgængeligt",
+    "radar": "Radar",
+    "observation": "Observation",
+    "radar_forecast": "Radarprognose",
+    "waiting": "Venter",
+    "now": "Nu",
+    "selected_image": "Vist billede",
+    "sources_licenses": "Kilder og licenser",
+    "reason_scheduled_refresh": "Venter på det tilladte tidspunkt for næste forespørgsel",
+    "approximately": "Cirka",
+    "pause": "Pause",
+    "location": "Valgt placering",
+    "map_failed": "Kortet kunne ikke indlæses",
+    "map_loading": "Indlæser kort",
+    "no_rain_forecast": "Ingen regn forventes",
+    "threshold_wet": "Regn over den valgte tærskel forventes",
+    "threshold_dry": "Ingen regn over den valgte tærskel forventes",
+    "threshold_method": "Tærskelresultat, ikke sandsynlighed",
+    "quality_ok": "Tilgængelig",
+    "quality_stale": "Gamle data",
+    "fallback_data": "Gemt prognose",
+    "covered_until": "Dækket indtil",
+    "reason_missing_region": "Det regionale billedfeed mangler",
+    "quality_temporarily_unavailable": "Midlertidigt utilgængelig",
+    "quality_outside_coverage": "Uden for dækning",
+    "quality_unknown": "Ukendt",
+    "last_fetch": "Seneste vellykkede hentning",
+    "data_age": "Dataalder",
+    "next_retry": "Næste forsøg",
+    "reason_server_busy": "Leverandøren er optaget",
+    "reason_rate_limited": "Leverandørens forespørgselsgrænse",
+    "reason_metadata_unavailable": "Radarmetadata kunne ikke opdateres",
+    "reason_provider": "Leverandørdata er utilgængelige eller ufuldstændige",
+    "coverage_legend": "Skygger viser dækning. Områder uden data betyder ikke tørvejr.",
+    "provider_colors": "Leverandørens radarfarver. Ingen verificeret intensitetsskala. Skygger viser dækning, ikke regn.",
+    "default_title": "Risiko for regn",
+    "status": "Status",
+    "arrival": "Ankomst",
+    "precipitation": "Nedbør",
+    "risk": "Regnrisiko",
+    "latest_radar": "Seneste radar",
+    "coverage": "Dækning",
+    "provider": "Kilde",
+    "forecast": "Prognose",
+    "timeline": "Tidslinje",
+    "map": "Kort",
+    "rain_soon": "Regn snart",
+    "no_rain_soon": "Ingen regn snart",
+    "rain_unknown": "Regnstatus ukendt",
+    "coverage_active": "Regionale radarbilleder tilgængelige",
+    "coverage_unknown": "Dækning ukendt",
+    "stale_radar": "- gamle radardata",
+    "forecast_data": "Prognosedata",
+    "forecast_unavailable": "Ingen prognosedata",
+    "unknown": "Ukendt",
+    "show_details": "Vis detaljer",
+    "hide_details": "Skjul detaljer",
+    "recenter_map": "Centrer kortet",
+    "data_unavailable": "Rain Radar-data er ikke tilgængelige for denne placering lige nu.",
+    "data_from_met": "Data fra MET Norway",
+    "play": "Afspil",
+    "previous_frame": "Forrige billede",
+    "next_frame": "Næste billede",
+    "zoom_in": "Zoom ind",
+    "zoom_out": "Zoom ud",
+    "map_keyboard": "Vejrkort. Brug piletasterne til at flytte og plus eller minus til at zoome."
+  },
+  "nb": {
+    "quality_partial": "Delvis tilgjengelig",
+    "point_available": "Korttidsvarsel tilgjengelig",
+    "point_unavailable": "Korttidsvarsel utilgjengelig",
+    "risk_available": "Data om regnrisiko tilgjengelige",
+    "risk_unavailable": "Data om regnrisiko utilgjengelige",
+    "no_arrival_within": "Ingen regnankomst innen",
+    "partial_window": "Ufullstendig tidsrom",
+    "reason_stale_data": "Værdataene er for gamle",
+    "reason_incomplete_window": "Varselet dekker ikke hele tidsrommet",
+    "reason_missing_timestamp": "Leverandøren har ikke oppgitt et observasjonstidspunkt",
+    "reason_no_frames": "Ingen radarbilder er tilgjengelige",
+    "reason_missing_data": "Værdata mangler",
+    "reason_outside_coverage": "Stedet er utenfor leverandørens dekning",
+    "reason_missing_precipitation": "Nedbørsverdier mangler",
+    "reason_missing_probability": "Verdier for regnsannsynlighet mangler",
+    "reason_timeout": "Leverandøren svarte ikke i tide",
+    "reason_network": "Kunne ikke koble til leverandøren",
+    "reason_network_error": "Kunne ikke koble til leverandøren",
+    "reason_invalid_response": "Leverandøren returnerte uleselige data",
+    "reason_request_failed": "Forespørselen til leverandøren mislyktes",
+    "last_attempt": "Siste forsøk",
+    "tiles_unavailable": "Kartfliser utilgjengelige",
+    "radar_loading": "Laster radarlag",
+    "radar_unavailable": "Radarlaget er utilgjengelig",
+    "radar": "Radar",
+    "observation": "Observasjon",
+    "radar_forecast": "Radarvarsel",
+    "waiting": "Venter",
+    "now": "Nå",
+    "selected_image": "Vist bilde",
+    "sources_licenses": "Kilder og lisenser",
+    "reason_scheduled_refresh": "Venter på tillatt tidspunkt for neste forespørsel",
+    "approximately": "Omtrent",
+    "pause": "Pause",
+    "location": "Valgt sted",
+    "map_failed": "Kartet kunne ikke lastes",
+    "map_loading": "Laster kart",
+    "no_rain_forecast": "Ingen regn forventet",
+    "threshold_wet": "Regn over valgt terskel forventet",
+    "threshold_dry": "Ingen regn over valgt terskel forventet",
+    "threshold_method": "Terskelresultat, ikke sannsynlighet",
+    "quality_ok": "Tilgjengelig",
+    "quality_stale": "Gamle data",
+    "fallback_data": "Lagret varsel",
+    "covered_until": "Dekket til",
+    "reason_missing_region": "Den regionale bildestrømmen mangler",
+    "quality_temporarily_unavailable": "Midlertidig utilgjengelig",
+    "quality_outside_coverage": "Utenfor dekning",
+    "quality_unknown": "Ukjent",
+    "last_fetch": "Siste vellykkede henting",
+    "data_age": "Dataalder",
+    "next_retry": "Neste forsøk",
+    "reason_server_busy": "Leverandøren er opptatt",
+    "reason_rate_limited": "Leverandørens forespørselsgrense",
+    "reason_metadata_unavailable": "Radarmetadata kunne ikke oppdateres",
+    "reason_provider": "Leverandørdata er utilgjengelige eller ufullstendige",
+    "coverage_legend": "Skyggelegging viser dekning. Områder uten data betyr ikke oppholdsvær.",
+    "provider_colors": "Leverandørens radarfarger. Ingen bekreftet intensitetsskala. Skyggelegging viser dekning, ikke regn.",
+    "default_title": "Fare for regn",
+    "status": "Status",
+    "arrival": "Ankomst",
+    "precipitation": "Nedbør",
+    "risk": "Regnrisiko",
+    "latest_radar": "Siste radar",
+    "coverage": "Dekning",
+    "provider": "Kilde",
+    "forecast": "Varsel",
+    "timeline": "Tidslinje",
+    "map": "Kart",
+    "rain_soon": "Regn snart",
+    "no_rain_soon": "Ingen regn snart",
+    "rain_unknown": "Regnstatus ukjent",
+    "coverage_active": "Regionale radarbilder tilgjengelige",
+    "coverage_unknown": "Dekning ukjent",
+    "stale_radar": "- gamle radardata",
+    "forecast_data": "Varseldata",
+    "forecast_unavailable": "Ingen varseldata",
+    "unknown": "Ukjent",
+    "show_details": "Vis detaljer",
+    "hide_details": "Skjul detaljer",
+    "recenter_map": "Sentrer kartet",
+    "data_unavailable": "Rain Radar-data er ikke tilgjengelige for dette stedet akkurat nå.",
+    "data_from_met": "Data fra MET Norway",
+    "play": "Spill av",
+    "previous_frame": "Forrige bilde",
+    "next_frame": "Neste bilde",
+    "zoom_in": "Zoom inn",
+    "zoom_out": "Zoom ut",
+    "map_keyboard": "Værkart. Bruk piltastene for å flytte og pluss eller minus for å zoome."
+  },
+  "fi": {
+    "quality_partial": "Osittain saatavilla",
+    "point_available": "Lyhyen aikavälin ennuste saatavilla",
+    "point_unavailable": "Lyhyen aikavälin ennustetta ei ole saatavilla",
+    "risk_available": "Saderiskitiedot saatavilla",
+    "risk_unavailable": "Saderiskitietoja ei ole saatavilla",
+    "no_arrival_within": "Sade ei ala seuraavan ajan kuluessa:",
+    "partial_window": "Puutteellinen aikaväli",
+    "reason_stale_data": "Säätiedot ovat liian vanhoja",
+    "reason_incomplete_window": "Ennuste ei kata koko aikaväliä",
+    "reason_missing_timestamp": "Palveluntarjoaja ei ole ilmoittanut havaintoaikaa",
+    "reason_no_frames": "Tutkakuvia ei ole saatavilla",
+    "reason_missing_data": "Säätiedot puuttuvat",
+    "reason_outside_coverage": "Sijainti on palveluntarjoajan peittoalueen ulkopuolella",
+    "reason_missing_precipitation": "Sademäärätiedot puuttuvat",
+    "reason_missing_probability": "Sateen todennäköisyystiedot puuttuvat",
+    "reason_timeout": "Palveluntarjoaja ei vastannut ajoissa",
+    "reason_network": "Palveluntarjoajaan ei saatu yhteyttä",
+    "reason_network_error": "Palveluntarjoajaan ei saatu yhteyttä",
+    "reason_invalid_response": "Palveluntarjoajan tietoja ei voitu lukea",
+    "reason_request_failed": "Pyyntö palveluntarjoajalle epäonnistui",
+    "last_attempt": "Viimeisin yritys",
+    "tiles_unavailable": "Karttatiiliä ei ole saatavilla",
+    "radar_loading": "Ladataan tutkatasoa",
+    "radar_unavailable": "Tutkatasoa ei ole saatavilla",
+    "radar": "Tutka",
+    "observation": "Havainto",
+    "radar_forecast": "Tutkaennuste",
+    "waiting": "Odotetaan",
+    "now": "Nyt",
+    "selected_image": "Näytetty kuva",
+    "sources_licenses": "Lähteet ja lisenssit",
+    "reason_scheduled_refresh": "Odotetaan seuraavan pyynnön sallittua ajankohtaa",
+    "approximately": "Noin",
+    "pause": "Keskeytä",
+    "location": "Valittu sijainti",
+    "map_failed": "Kartan lataaminen epäonnistui",
+    "map_loading": "Ladataan karttaa",
+    "no_rain_forecast": "Sadetta ei ennusteta",
+    "threshold_wet": "Valitun kynnysarvon ylittävää sadetta odotetaan",
+    "threshold_dry": "Valitun kynnysarvon ylittävää sadetta ei odoteta",
+    "threshold_method": "Kynnysarvon tulos, ei todennäköisyys",
+    "quality_ok": "Saatavilla",
+    "quality_stale": "Vanhat tiedot",
+    "fallback_data": "Välimuistiin tallennettu ennuste",
+    "covered_until": "Kattaa ajanhetkeen",
+    "reason_missing_region": "Alueellinen kuvasyöte puuttuu",
+    "quality_temporarily_unavailable": "Tilapäisesti poissa käytöstä",
+    "quality_outside_coverage": "Peittoalueen ulkopuolella",
+    "quality_unknown": "Tuntematon",
+    "last_fetch": "Viimeisin onnistunut haku",
+    "data_age": "Tietojen ikä",
+    "next_retry": "Seuraava yritys",
+    "reason_server_busy": "Palveluntarjoaja on varattu",
+    "reason_rate_limited": "Palveluntarjoajan pyyntöraja",
+    "reason_metadata_unavailable": "Tutkan metatietoja ei voitu päivittää",
+    "reason_provider": "Palveluntarjoajan tiedot puuttuvat tai ovat puutteellisia",
+    "coverage_legend": "Varjostus näyttää peittoalueen. Tietojen puuttuminen ei tarkoita sateettomuutta.",
+    "provider_colors": "Palveluntarjoajan tutkavärit. Ei vahvistettua voimakkuusasteikkoa. Varjostus näyttää peittoalueen, ei sadetta.",
+    "default_title": "Saderiski",
+    "status": "Tila",
+    "arrival": "Saapuminen",
+    "precipitation": "Sademäärä",
+    "risk": "Saderiski",
+    "latest_radar": "Viimeisin tutka",
+    "coverage": "Peittoalue",
+    "provider": "Lähde",
+    "forecast": "Ennuste",
+    "timeline": "Aikajana",
+    "map": "Kartta",
+    "rain_soon": "Sadetta pian",
+    "no_rain_soon": "Ei sadetta pian",
+    "rain_unknown": "Sadetilanne tuntematon",
+    "coverage_active": "Alueellisia tutkakuvia saatavilla",
+    "coverage_unknown": "Peittoalue tuntematon",
+    "stale_radar": "- vanhat tutkatiedot",
+    "forecast_data": "Ennustetiedot",
+    "forecast_unavailable": "Ei ennustetietoja",
+    "unknown": "Tuntematon",
+    "show_details": "Näytä tiedot",
+    "hide_details": "Piilota tiedot",
+    "recenter_map": "Keskitä kartta",
+    "data_unavailable": "Rain Radar -tiedot eivät ole saatavilla tälle sijainnille juuri nyt.",
+    "data_from_met": "Tiedot: MET Norway",
+    "play": "Toista",
+    "previous_frame": "Edellinen kuva",
+    "next_frame": "Seuraava kuva",
+    "zoom_in": "Lähennä",
+    "zoom_out": "Loitonna",
+    "map_keyboard": "Sääkartta. Siirry nuolinäppäimillä ja muuta zoomausta plus- tai miinusnäppäimellä."
+  }
+};
+
+function cardLanguage(value) {
+  const language = String(value || "en").toLowerCase().split(/[-_]/)[0];
+  return language === "no" ? "nb" : Object.hasOwn(CARD_TRANSLATIONS, language) ? language : "en";
+}
+
 const CARD_TYPE = "rain-radar-card";
 const EDITOR_TYPE = "rain-radar-card-editor";
 
-const LEAFLET_CSS_HREF = "/local/rain_radar/vendor/leaflet/leaflet.css";
-const LEAFLET_ESM_URL = "/local/rain_radar/vendor/leaflet/leaflet-src.esm.js";
-const LEAFLET_JS_SRC = "/local/rain_radar/vendor/leaflet/leaflet.js";
+const LEAFLET_CSS_HREF = "/local/rain_radar/vendor/leaflet/leaflet.css?v=1.9.4";
+const LEAFLET_ESM_URL = "/local/rain_radar/vendor/leaflet/leaflet-src.esm.js?v=1.9.4";
+const LEAFLET_JS_SRC = "/local/rain_radar/vendor/leaflet/leaflet.js?v=1.9.4";
 const DEFAULT_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const DEFAULT_TILE_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
@@ -125,11 +763,12 @@ function parseTime(value) {
 
 function localTime(value, locale = {}, includeDate = false) {
   const date = parseTime(value);
-  if (!date) return locale.language?.startsWith("sv") ? "Okänt" : "Unknown";
+  if (!date) return CARD_TRANSLATIONS[cardLanguage(locale.language)].unknown;
   const hour12 = locale.time_format === "12" ? true : locale.time_format === "24" ? false : undefined;
   return new Intl.DateTimeFormat(locale.time_format === "system" ? undefined : locale.language, {
     ...(includeDate ? { month: "short", day: "numeric" } : {}),
     ...(hour12 === undefined ? {} : { hour12 }),
+    ...(locale.timeZone ? { timeZone: locale.timeZone } : {}),
     hour: "2-digit",
     minute: "2-digit",
   }).format(date);
@@ -246,7 +885,9 @@ function rainSoonStatus(main) {
   };
 }
 
-function locationNameFromEntity(main) {
+function locationNameFromEntity(main, hass) {
+  const device = hass?.devices?.[hass?.entities?.[main?.entity_id]?.device_id];
+  if (device?.name_by_user || device?.name) return device.name_by_user || device.name;
   const name = String(main?.attributes?.friendly_name || "").trim();
   if (!name) return "";
   return name.replace(/\s+rain\s+soon$/i, "").trim();
@@ -272,20 +913,28 @@ function entryIdForEntity(hass, entityId) {
   return Array.isArray(entries) && entries.length === 1 ? entries[0] : null;
 }
 
+// One index per immutable HA states snapshot, shared across cards and frame steps.
+const entityIndexes = new WeakMap();
 function findEntity(hass, entryId, entityKey, legacySuffix) {
-  const states = Object.values(hass?.states || {});
-  const entryEntities = states.filter((entity) =>
-    entity.attributes?.rain_radar_entry_id === entryId
-  );
-  return (
-    entryEntities.find((entity) => entity.attributes?.rain_radar_entity_key === entityKey) ||
-    states.find((entity) =>
-      hass.entities?.[entity.entity_id]?.platform === "rain_radar" &&
-      hass.entities[entity.entity_id].translation_key === entityKey &&
-      entryIdForEntity(hass, entity.entity_id) === entryId
-    ) ||
-    entryEntities.find((entity) => entity.entity_id.endsWith(legacySuffix))
-  );
+  const states = hass?.states;
+  if (!states) return null;
+  let cached = entityIndexes.get(states);
+  if (!cached || cached.registry !== hass.entities || cached.devices !== hass.devices) {
+    const entries = new Map();
+    for (const entity of Object.values(states)) {
+      const id = entity.attributes?.rain_radar_entry_id ||
+        (hass.entities?.[entity.entity_id]?.platform === "rain_radar" ? entryIdForEntity(hass, entity.entity_id) : null);
+      if (!id) continue;
+      if (!entries.has(id)) entries.set(id, []);
+      entries.get(id).push(entity);
+    }
+    cached = {registry: hass.entities, devices: hass.devices, entries};
+    entityIndexes.set(states, cached);
+  }
+  const entities = cached.entries.get(entryId) || [];
+  return entities.find(entity => entity.attributes?.rain_radar_entity_key === entityKey) ||
+    entities.find(entity => hass.entities?.[entity.entity_id]?.translation_key === entityKey) ||
+    entities.find(entity => entity.entity_id.endsWith(legacySuffix));
 }
 
 function dispatchConfigChanged(element, config) {
@@ -367,7 +1016,11 @@ function radarFrameType(frame) {
 }
 
 function isObservedRadarFrame(frame) {
-  return !["fcst", "forecast"].includes(radarFrameType(frame));
+  return ["obs", "observed", "observation", "image"].includes(radarFrameType(frame));
+}
+
+function frameTypeKey(frame) {
+  return !frame ? "waiting" : frame.kind === "forecast" ? "radar_forecast" : frame.kind === "observed" ? "observation" : "unknown";
 }
 
 function forecastSamples(precipitation, minutes) {
@@ -412,6 +1065,11 @@ function forecastSamples(precipitation, minutes) {
   return available;
 }
 
+function meetsRainThreshold(value, threshold) {
+  return Number.isFinite(value) && value > 0 &&
+    (value >= threshold || Math.abs(value - threshold) <= 1e-12 * Math.max(Math.abs(value), Math.abs(threshold)));
+}
+
 function arrivalMinutesFromForecastSamples(precipitation, threshold) {
   const samples = precipitation?.attributes?.forecast_samples;
   if (!Array.isArray(samples)) return null;
@@ -422,7 +1080,7 @@ function arrivalMinutesFromForecastSamples(precipitation, threshold) {
     .map((sample) => {
       const time = parseTime(sample.time);
       const rate = minuteValue(sample.precipitation_rate);
-      if (!time || !Number.isFinite(rate) || rate < rainThreshold) return null;
+      if (!time || !Number.isFinite(rate) || !meetsRainThreshold(rate, rainThreshold)) return null;
       const start = parseTime(sample.interval_start)?.getTime();
       const end = parseTime(sample.interval_end)?.getTime();
       if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
@@ -442,7 +1100,7 @@ function buildTimelineFrames(frames) {
     ? frames
         .filter((frame) => frame?.image_url)
         .map((frame) => ({
-          kind: isObservedRadarFrame(frame) ? "observed" : "forecast",
+          kind: isObservedRadarFrame(frame) ? "observed" : ["fcst", "forecast"].includes(radarFrameType(frame)) ? "forecast" : "unknown",
           frame,
           frameType: radarFrameType(frame),
           imageUrl: frame.image_url,
@@ -499,7 +1157,7 @@ function forecastSummary(frame, threshold) {
   const rate = minuteValue(frame.rate);
   if (!Number.isFinite(rate) && frame.imageUrl) return "Radar forecast image";
   if (!Number.isFinite(rate)) return "Forecast unknown";
-  if (rate < threshold) return "No rain forecast";
+  if (!meetsRainThreshold(rate, threshold)) return "No rain forecast";
   return `${numberText(rate, " mm/h")} forecast`;
 }
 
@@ -616,6 +1274,8 @@ class RainRadarCard extends HTMLElement {
     this._hass = null;
     this._frames = [];
     this._activeFrame = 0;
+    this._displayedFrame = null;
+    this._imageFailed = false;
     this._playing = false;
     this._timer = null;
     this._frameEntryId = null;
@@ -655,11 +1315,12 @@ class RainRadarCard extends HTMLElement {
     this._expanded = false;
   }
 
-  static getStubConfig() {
+  static getStubConfig(hass) {
+    const candidates = Object.values(hass?.states || {}).filter(entity =>
+      entity.attributes?.rain_radar_entity_key === "rain_soon");
     return {
       type: `custom:${CARD_TYPE}`,
-      entity: "binary_sensor.home_rain_soon",
-      title: "Risk för regn",
+      entity: candidates.length === 1 ? candidates[0].entity_id : "",
       show_icon: true,
       show_map: true,
       show_timeline: true,
@@ -684,6 +1345,14 @@ class RainRadarCard extends HTMLElement {
       throw new Error("Please define a Rain Radar entity.");
     }
     this._config = this._normalizeConfig(config);
+    if (!this._usesFrames()) {
+      this._requestGeneration += 1;
+      this._frameRequest = null;
+      window.clearTimeout(this._refreshTimer);
+      this._refreshTimer = null;
+      this._stop();
+    }
+    this._renderInputs = null;
     this._expanded = false;
     this._layoutRendered = false;
     this._destroyMap();
@@ -702,12 +1371,34 @@ class RainRadarCard extends HTMLElement {
       this._destroyMap();
     }
     this._refreshFrames(reconnected);
-    this._ensureLayout();
-    this._update();
+    const context = this._context();
+    const inputs = [context.selected, context.main, context.precipitation, context.arrival,
+      context.risk, context.provider, context.radarTime, context.coverage, hass.entities, hass.devices,
+      this._online, JSON.stringify(this._locale())];
+    const changed = !this._renderInputs || inputs.some((value, index) => value !== this._renderInputs[index]);
+    this._renderInputs = inputs;
+    if (changed || !this._layoutRendered) {
+      this._ensureLayout();
+      this._update();
+    }
   }
 
   connectedCallback() {
     this._disconnected = false;
+    this._visibilityListener = () => this._setVisibility(globalThis.document?.hidden === true || this._outsideViewport === true);
+    globalThis.document?.addEventListener?.("visibilitychange", this._visibilityListener);
+    if (globalThis.IntersectionObserver) {
+      this._visibilityObserver = new IntersectionObserver(entries => {
+        this._outsideViewport = !entries[0]?.isIntersecting;
+        this._visibilityListener();
+      });
+      this._visibilityObserver.observe(this);
+    }
+    this._visibilityListener();
+    window.clearInterval(this._clockTimer);
+    this._clockTimer = window.setInterval(() => {
+      if (!this._hidden && !this._disconnected) this._update();
+    }, 60000);
     this._refreshFrames(true);
     this._ensureLayout();
     this._update();
@@ -715,6 +1406,12 @@ class RainRadarCard extends HTMLElement {
 
   disconnectedCallback() {
     this._disconnected = true;
+    globalThis.document?.removeEventListener?.("visibilitychange", this._visibilityListener);
+    this._visibilityObserver?.disconnect();
+    this._visibilityObserver = null;
+    this._resumePlayback = false;
+    window.clearInterval(this._clockTimer);
+    this._clockTimer = null;
     this._requestGeneration += 1;
     this._frameRequest = null;
     window.clearTimeout(this._refreshTimer);
@@ -728,11 +1425,10 @@ class RainRadarCard extends HTMLElement {
     const selected = this._hass.states[this._config?.entity];
     const attrs = radar?.attributes || selected?.attributes || {};
     return JSON.stringify([radar?.state, attrs.radar_latest_time, attrs.radar_updated_at,
-      attrs.radar_status]);
+      attrs.radar_status?.status, attrs.radar_status?.reason]);
   }
 
   _refreshFrames(force = false) {
-    if (this._disconnected || !this._hass?.callApi || this._online === false) return;
     const entryId = entryIdForEntity(this._hass, this._config?.entity);
     if (!entryId) {
       if (this._frameEntryId) {
@@ -763,16 +1459,46 @@ class RainRadarCard extends HTMLElement {
       this._stop();
       this._destroyMap();
     }
+    if (this._disconnected || !this._hass?.callApi || this._online === false || !this._usesFrames() || this._hidden) return;
+    if (this._frameRequest) return;
+    const now = Date.now();
+    if (now < this._retryAt) {
+      this._scheduleFrameRefresh(this._retryAt - now);
+      return;
+    }
     const version = this._radarVersion(entryId);
-    if (!this._frameRequest && Date.now() >= this._retryAt &&
-        (force || version !== this._loadedRadarVersion || Date.now() >= this._linksExpireAt)) {
+    if (force || this._retryAt || version !== this._loadedRadarVersion || now >= this._linksExpireAt) {
       this._loadFrames(entryId, version);
+    } else if (this._refreshTimer === null) {
+      // Visibility and text-only mode suspend the timer, not the signed URL lifetime.
+      this._scheduleFrameRefresh(this._linksExpireAt - now);
+    }
+  }
+
+  _usesFrames() {
+    return this._config?.show_map !== false || this._config?.show_timeline !== false;
+  }
+
+  _setVisibility(hidden) {
+    if (this._hidden === hidden) return;
+    this._hidden = hidden;
+    if (hidden) {
+      this._resumePlayback = this._playing;
+      this._stop();
+      window.clearTimeout(this._refreshTimer);
+      this._refreshTimer = null;
+      this._requestGeneration += 1;
+      this._frameRequest = null;
+    } else {
+      this._refreshFrames();
+      if (this._resumePlayback) this._start();
+      this._resumePlayback = false;
     }
   }
 
   _scheduleFrameRefresh(delay) {
     window.clearTimeout(this._refreshTimer);
-    if (this._disconnected) return;
+    if (this._disconnected || this._hidden || !this._usesFrames()) return;
     this._refreshTimer = window.setTimeout(() => this._refreshFrames(true), Math.max(1000, delay));
   }
 
@@ -816,7 +1542,7 @@ class RainRadarCard extends HTMLElement {
         forecastStatus: payload.forecast_status,
       };
       const timeline = buildTimelineFrames(this._frames);
-      const previousIndex = timeline.findIndex((frame) => frame.id === oldFrame?.id);
+      const previousIndex = timeline.findIndex((frame) => frame.id === oldFrame?.id || (frame.timeMs === oldFrame?.timeMs && frame.kind === oldFrame?.kind));
       const latestObserved = timeline.findLastIndex((frame) => frame.kind === "observed");
       this._activeFrame = !followedLatest && previousIndex >= 0 ? previousIndex : Math.max(0, latestObserved);
       this._loadedRadarVersion = version;
@@ -834,6 +1560,7 @@ class RainRadarCard extends HTMLElement {
       }
     } catch (error) {
       if (generation !== this._requestGeneration || this._disconnected) return;
+      this._stop();
       this._retryCount += 1;
       const delay = Math.min(5 * 60000, 15000 * 2 ** Math.min(this._retryCount - 1, 5));
       this._retryAt = Date.now() + delay;
@@ -851,7 +1578,7 @@ class RainRadarCard extends HTMLElement {
   }
 
   _preloadFrames() {
-    if (typeof Image === "undefined") return;
+    if (typeof Image === "undefined" || !this._isMapVisible() || this._hidden) return;
     this._frames.slice(-4).forEach((frame) => {
       if (!frame?.image_url) return;
       const image = new Image();
@@ -876,7 +1603,7 @@ class RainRadarCard extends HTMLElement {
   }
 
   _start() {
-    if (this._context().timelineFrames.length <= 1 || this._playing) return;
+    if (!this._usesFrames() || this._hidden || this._context().timelineFrames.length <= 1 || this._playing) return;
     this._playing = true;
     if (this._isMapVisible()) {
       this._preloadUpcomingOverlays(this._context());
@@ -948,14 +1675,21 @@ class RainRadarCard extends HTMLElement {
     );
     const threshold = Number(precipitation?.attributes?.rain_threshold ?? 0.1);
     const arrivalState = stateText(arrival, null);
+    const arrivalAnchor = parseTime(arrival?.attributes?.arrival_time) ||
+      (minuteValue(arrivalState) !== null && parseTime(arrival?.last_updated)
+        ? new Date(parseTime(arrival.last_updated).getTime() + minuteValue(arrivalState) * 60000) : null);
     const arrivalMinutes = arrival
-      ? minuteValue(arrivalState)
+      ? (minuteValue(arrivalState) === null ? null : arrivalAnchor
+        ? Math.max(0, Math.round((arrivalAnchor.getTime() - Date.now()) / 60000)) : minuteValue(arrivalState))
       : arrivalMinutesFromForecastSamples(precipitation, threshold);
     const forecastData = this._config?.show_forecast
       ? forecastSamples(precipitation, forecastWindow)
       : [];
-    const timelineFrames = buildTimelineFrames(this._frames);
-    if (this._activeFrame >= timelineFrames.length) {
+    // Keep the cached selection for a return to the map, but render text from HA alone.
+    const usesFrames = this._usesFrames();
+    const radarMetadata = usesFrames ? this._radarMetadata : {};
+    const timelineFrames = usesFrames ? buildTimelineFrames(this._frames) : [];
+    if (usesFrames && this._activeFrame >= timelineFrames.length) {
       this._activeFrame = Math.max(0, timelineFrames.length - 1);
     }
     const activeFrame = timelineFrames[this._activeFrame] || null;
@@ -967,6 +1701,7 @@ class RainRadarCard extends HTMLElement {
       precipitation,
       arrival,
       arrivalMinutes,
+      arrivalAnchor,
       risk,
       provider,
       radarTime,
@@ -977,8 +1712,10 @@ class RainRadarCard extends HTMLElement {
       forecastMinutesAvailable: availableForecastMinutes(forecastData),
       threshold,
       isUnavailable: !this._frames.length,
-      radarStatus: this._radarMetadata.radarStatus?.reason === "metadata_unavailable" ? this._radarMetadata.radarStatus : (selected?.attributes?.radar_status || this._radarMetadata.radarStatus || {}),
-      forecastStatus: selected?.attributes?.forecast_status || provider?.attributes?.forecast_status || this._radarMetadata.forecastStatus || {
+      radarStatus: radarMetadata.radarStatus?.reason === "metadata_unavailable"
+        ? radarMetadata.radarStatus
+        : selected?.attributes?.radar_status || radarMetadata.radarStatus || {},
+      forecastStatus: selected?.attributes?.forecast_status || provider?.attributes?.forecast_status || radarMetadata.forecastStatus || {
         status: precipitation?.attributes?.is_stale ? "stale" : provider?.attributes?.coverage_status || (main?.state === "unavailable" ? "temporarily_unavailable" : ["on", "off"].includes(main?.state) ? "ok" : "unknown"),
       },
       rainingSoon: main?.state === "on",
@@ -986,7 +1723,7 @@ class RainRadarCard extends HTMLElement {
       height: Math.max(300, Number(this._config?.height || DEFAULT_CONFIG.height)),
       location: this._location,
       radarBounds: this._radarBounds,
-      radarMetadata: this._radarMetadata,
+      radarMetadata,
     };
   }
 
@@ -1163,6 +1900,10 @@ class RainRadarCard extends HTMLElement {
           z-index: 0 !important;
         }
 
+        .radar-map:focus-visible {
+          outline: 3px solid var(--primary-color);
+          outline-offset: -3px;
+        }
         .radar-map.leaflet-container {
           z-index: 0 !important;
           background: #73808a;
@@ -1271,7 +2012,7 @@ class RainRadarCard extends HTMLElement {
           100% { opacity: 0; transform: scale(2.1); }
         }
 
-        .map-status,
+        .map-status, .map-progress,
         .message {
           align-items: center;
           color: white;
@@ -1285,14 +2026,14 @@ class RainRadarCard extends HTMLElement {
           z-index: 2;
         }
 
-        .map-status {
+        .map-status, .map-progress {
           background: color-mix(in srgb, var(--card-background-color, #fff) 82%, transparent);
           color: var(--secondary-text-color);
           opacity: 0;
           transition: opacity 160ms ease;
         }
 
-        .map-status.show {
+        .map-status.show, .map-progress.show {
           opacity: 1;
         }
 
@@ -1468,11 +2209,18 @@ class RainRadarCard extends HTMLElement {
         .source-status { display: grid; gap: 4px; margin: 10px 0; font-size: 0.82rem; color: var(--secondary-text-color); }
         .source-status [data-status="temporarily_unavailable"], .source-status [data-status="stale"], .source-status [data-status="partial"] { color: var(--primary-text-color); border-inline-start: 3px solid var(--warning-color, #d18c00); padding-inline-start: 7px; }
         .source-status [data-status="ok"] { color: var(--secondary-text-color); }
-        .product-legend { position: absolute; bottom: 22px; left: 8px; right: 8px; z-index: 450; padding: 6px 8px; border-radius: 6px; background: var(--card-background-color); color: var(--secondary-text-color); font-size: 0.7rem; pointer-events: none; }
+        .map-block, .map-explanations { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+        .map-explanations > * { min-width: 0; overflow-wrap: anywhere; }
+        .map-explanations .info-panel { position: static; max-width: none; margin: 0; }
+        .product-legend { padding: 6px 8px; border-radius: 6px; background: var(--card-background-color); color: var(--secondary-text-color); font-size: 0.7rem; }
         .product-legend .swatches { display: flex; flex-wrap: wrap; gap: 4px 10px; }
         .product-legend i { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border-radius: 2px; }
         button:focus-visible, [role="button"]:focus-visible, input:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+        @media (pointer: coarse) {
+          .controls button, .map-tool, .details-toggle { min-height: 44px; min-width: 44px; }
+          .controls input[type="range"] { height: 44px; margin: 0; min-width: 0; }
+        }
         @media (max-width: 520px) {
           .radar { height: clamp(280px, 85vw, 420px) !important; }
 
@@ -1509,15 +2257,16 @@ class RainRadarCard extends HTMLElement {
                 <div class="icon-col"><ha-icon class="icon" icon="mdi:weather-cloudy-alert"></ha-icon></div>
                 <div class="district"></div>
                 <div class="toggle-col">
-                  <div
+                  <button type="button"
                     class="details-toggle"
-                    role="button"
-                    tabindex="0"
                     aria-expanded="false"
-                  ></div>
+                  ></button>
                 </div>
               </div>
-              <div class="source-status" aria-live="polite"><div class="radar-health"></div><div class="forecast-health"></div></div>
+              <div class="source-status">
+                <div class="radar-source"><span class="radar-health" role="status"></span><span class="radar-times"></span></div>
+                <div class="forecast-source"><span class="forecast-health" role="status"></span><span class="forecast-times"></span></div>
+              </div>
               ${this._metaSectionHtml("inline")}
               <div class="details" hidden>
                 <div class="details-content">
@@ -1571,23 +2320,28 @@ class RainRadarCard extends HTMLElement {
 
   _mapBlockHtml() {
     return `
-      <div class="radar" data-meta-key="map">
-        <div class="radar-map"></div>
+      <div class="map-block" data-meta-key="map">
+      <div class="radar">
+        <div class="radar-map" role="region" aria-label="${escapeHtml(this._t("map_keyboard"))}"></div>
         <div class="map-tools">
-          <button type="button" class="map-tool recenter" title="${escapeHtml(this._t("recenter_map"))}">
+          <button type="button" class="map-tool recenter" title="${escapeHtml(this._t("recenter_map"))}" aria-label="${escapeHtml(this._t("recenter_map"))}">
             <ha-icon icon="mdi:crosshairs-gps"></ha-icon>
           </button>
         </div>
+        <div class="map-progress"></div>
         <div class="map-status" role="status"></div>
-        <div class="product-legend"></div>
         <div class="message">
           <div>${escapeHtml(this._t("data_unavailable"))}</div>
         </div>
+      </div>
+      <div class="map-explanations">
+        <div class="product-legend"></div>
         <div class="info-panel">
           <strong></strong>
           <span class="info-status"></span>
           <span class="info-attribution"></span>
         </div>
+      </div>
       </div>
     `;
   }
@@ -1607,13 +2361,13 @@ class RainRadarCard extends HTMLElement {
           <div class="timeline-segment forecast">Forecast</div>
         </div>
         <div class="controls">
-          <button type="button" class="play" title="${escapeHtml(this._t("play"))}">
+          <button type="button" class="play" title="${escapeHtml(this._t("play"))}" aria-label="${escapeHtml(this._t("play"))}">
             <ha-icon icon="mdi:play"></ha-icon>
           </button>
-          <button type="button" class="step-back" title="${escapeHtml(this._t("previous_frame"))}">
+          <button type="button" class="step-back" title="${escapeHtml(this._t("previous_frame"))}" aria-label="${escapeHtml(this._t("previous_frame"))}">
             <ha-icon icon="mdi:step-backward"></ha-icon>
           </button>
-          <button type="button" class="step-forward" title="${escapeHtml(this._t("next_frame"))}">
+          <button type="button" class="step-forward" title="${escapeHtml(this._t("next_frame"))}" aria-label="${escapeHtml(this._t("next_frame"))}">
             <ha-icon icon="mdi:step-forward"></ha-icon>
           </button>
           <input type="range" min="0" max="0" value="0" aria-label="${escapeHtml(this._t("timeline"))}">
@@ -1632,11 +2386,6 @@ class RainRadarCard extends HTMLElement {
     });
     const detailsToggle = this.shadowRoot.querySelector(".details-toggle");
     detailsToggle?.addEventListener("click", (event) => this._toggleDetails(event));
-    detailsToggle?.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter" && event.key !== " ") return;
-      event.preventDefault();
-      this._toggleDetails(event);
-    });
   }
 
   _ensureLayout() {
@@ -1669,7 +2418,7 @@ class RainRadarCard extends HTMLElement {
 
     const validity = this._forecastValidity(context);
     const status = rainSoonStatus(validity.rainSoon);
-    const statusLabel = this._t(status.labelKey);
+    const statusLabel = (validity.stale ? `${this._t("fallback_data")} · ` : "") + this._t(status.labelKey);
     const alert = this.shadowRoot.querySelector(".alert");
     alert.classList.toggle("rain-on", status.className === "rain-on");
     alert.classList.toggle("rain-off", status.className === "rain-off");
@@ -1681,11 +2430,11 @@ class RainRadarCard extends HTMLElement {
     const icon = this.shadowRoot.querySelector(".icon");
     icon?.setAttribute("icon", status.icon);
 
-    const title = this._config.title || this._t("default_title");
+    const title = this._config.title || locationNameFromEntity(main, this._hass) || this._t("default_title");
     this.shadowRoot.querySelector(".district").textContent = title;
 
     const staleText = radarMetadata?.isStale ? ` ${this._t("stale_radar")}` : "";
-    const locationName = locationNameFromEntity(main);
+    const locationName = locationNameFromEntity(main, this._hass);
     const forecastProvider = provider?.attributes?.forecast_provider_id;
     const providerName = ({ dmi: "DMI", smhi: "SMHI", met_no: "MET Norway" })[forecastProvider] || stateText(provider, this._t("unknown"));
     const coverageText = coverageOk ? this._t("coverage_active") : this._t("coverage_unknown");
@@ -1697,13 +2446,13 @@ class RainRadarCard extends HTMLElement {
         : this._t("forecast_unavailable");
 
     this._setMetaValue("status", statusLabel);
-    this._setMetaValue("precipitation", this._number(validity.precipitationValue, " mm/h"));
+    this._setMetaValue("precipitation", (validity.stale && validity.precipitationValue !== null ? `${this._t("fallback_data")} · ` : "") + this._number(validity.precipitationValue, " mm/h"));
     const resolution = minuteValue(precipitation?.attributes?.resolution_minutes || arrival?.attributes?.resolution_minutes);
     const dryWindow = minuteValue(precipitation?.attributes?.rain_soon_window_minutes);
     const knownDryWindow = validity.rainSoon?.state === "off" &&
       precipitation?.attributes?.window_complete === true && dryWindow > 0;
     this._setMetaValue("arrival", validity.arrival && context.arrivalMinutes !== null
-      ? this._arrival(context.arrivalMinutes, resolution)
+      ? this._arrival(context.arrivalMinutes, resolution, context.arrivalAnchor)
       : knownDryWindow ? `${this._t("no_arrival_within")} ${this._number(dryWindow)} min`
         : this._t("unknown"));
     const riskValue = validity.riskValue;
@@ -1711,7 +2460,7 @@ class RainRadarCard extends HTMLElement {
     const riskText = thresholdMethod
       ? (riskValue === null ? this._t("unknown") : this._t(riskValue > 0 ? "threshold_wet" : "threshold_dry")) + ` (${this._t("threshold_method")})`
       : this._number(riskValue, "%");
-    this._setMetaValue("risk", riskText + (riskValue !== null && risk?.attributes?.window_complete === false
+    this._setMetaValue("risk", (risk?.attributes?.is_stale === true && riskValue !== null ? `${this._t("fallback_data")} · ` : "") + riskText + (riskValue !== null && risk?.attributes?.covered_until ? ` · ${this._t("covered_until")} ${this._time(risk.attributes.covered_until)}` : "") + (riskValue !== null && risk?.attributes?.window_complete === false
       ? ` · ${this._t("partial_window")}` : ""));
     const hours = minuteValue(risk?.attributes?.window_hours ?? risk?.attributes?.forecast_hours ?? 12);
     this.shadowRoot.querySelectorAll('[data-meta-key="risk"] b').forEach((label) => {
@@ -1731,7 +2480,7 @@ class RainRadarCard extends HTMLElement {
     this.shadowRoot.querySelector(".message").hidden = !isUnavailable;
     this.shadowRoot.querySelector(".info-panel").hidden = !this._config.show_info_panel;
     this.shadowRoot.querySelector(".info-panel strong").textContent =
-      `${radarMetadata.attribution || this._t("radar")} · ${this._t(activeFrame?.kind === "forecast" ? "radar_forecast" : "observation")}`;
+      `${radarMetadata.attribution || this._t("radar")} · ${this._t(frameTypeKey(activeFrame))}`;
     this.shadowRoot.querySelector(".info-status").textContent =
       activeFrame?.kind === "forecast"
         ? this._forecastSummary(activeFrame, threshold)
@@ -1850,16 +2599,31 @@ class RainRadarCard extends HTMLElement {
       this._config.show_forecast && context.forecastMinutesAvailable
         ? `${this._t("forecast_data")} +${context.forecastMinutesAvailable} min`
         : "";
+    const requestedFrame = activeFrame;
+    if (this._isMapVisible()) activeFrame = this._displayedFrame;
     const detail = this._forecastSummary(activeFrame, context.threshold) || forecastDetail;
-    this.shadowRoot.querySelector(".timeline-phase").textContent = this._t(activeFrame ? (activeFrame.kind === "forecast" ? "radar_forecast" : "observation") : "waiting");
+    const displayedType = this._t(frameTypeKey(activeFrame));
+    if (this._isMapVisible()) {
+      this.shadowRoot.querySelector(".info-panel strong").textContent = `${context.radarMetadata?.attribution || this._t("radar")} · ${displayedType}`;
+      this.shadowRoot.querySelector(".info-status").textContent = activeFrame ? `${displayedType} · ${this._time(activeFrame.time, true)}` : this._t("radar_loading");
+    }
+    this.shadowRoot.querySelector(".timeline-phase").textContent = this._t(frameTypeKey(activeFrame));
     this.shadowRoot.querySelector(".timeline-detail").textContent = detail;
-    this.shadowRoot.querySelector(".frame-time").textContent = `${this._t("selected_image")} ${this._time(activeFrame?.time || context.radarTime?.state, true)}`;
+    this.shadowRoot.querySelector(".frame-time").textContent = `${this._t("selected_image")} ${this._time(activeFrame?.time, true)}`;
 
     const input = this.shadowRoot.querySelector("input[type='range']");
     input.max = String(Math.max(0, timelineFrames.length - 1));
     input.value = String(this._activeFrame);
     input.disabled = !hasTimeline;
-    input.setAttribute("aria-valuetext", `${this._t(activeFrame?.kind === "forecast" ? "radar_forecast" : "observation")} ${this._time(activeFrame?.time, true)}`);
+    const description = [`${this._t(frameTypeKey(requestedFrame))} ${this._time(requestedFrame?.time, true)}`];
+    if (this._isMapVisible() && requestedFrame && activeFrame?.id !== requestedFrame.id) {
+      if (this._imageFailed) description.push(this._t("radar_unavailable"));
+      if (activeFrame) {
+        description.push(`${this._t("selected_image")} ${displayedType} ${this._time(activeFrame.time, true)}`);
+      }
+    }
+    const valueText = description.join(" · ");
+    if (input.getAttribute?.("aria-valuetext") !== valueText) input.setAttribute("aria-valuetext", valueText);
 
     const playButton = this.shadowRoot.querySelector(".play");
     playButton.disabled = !hasTimeline;
@@ -1907,7 +2671,7 @@ class RainRadarCard extends HTMLElement {
 
     container.classList.toggle("hide-provider-legend", !this._config.show_legend);
     this._ensureLeafletCssInShadowRoot();
-    if (!this._map) this._showMapStatus(this._t("map_loading"));
+    if (!this._map) this._showMapProgress(this._t("map_loading"));
 
     const L = await this._ensureLeaflet();
     if (token !== this._mapUpdateToken) return;
@@ -1926,16 +2690,19 @@ class RainRadarCard extends HTMLElement {
         maxZoom: this._maxZoom(),
         zoomSnap: 0.25,
         zoomDelta: 0.5,
-        zoomControl: this._config.map_zoom_controls !== false,
+        zoomControl: false,
         attributionControl: true,
         scrollWheelZoom: this._config.map_scroll_wheel === true,
         doubleClickZoom: true,
         dragging: true,
         touchZoom: true,
         boxZoom: false,
-        keyboard: false,
+        keyboard: true,
         tap: false,
       });
+      if (this._config.map_zoom_controls !== false) {
+        L.control.zoom({ zoomInTitle: this._t("zoom_in"), zoomOutTitle: this._t("zoom_out") }).addTo(this._map);
+      }
       // Additive crossfades must blend only radar images, never map tiles or markers.
       const radarPane = this._map.createPane("rainRadar");
       radarPane.style.zIndex = "450";
@@ -1979,7 +2746,9 @@ class RainRadarCard extends HTMLElement {
       }
     });
 
-    this._hideMapStatus();
+    if (this._imageFailed) this._showMapStatus(this._t("radar_unavailable"));
+    else if (context.radarMetadata?.radarStatus?.status === "temporarily_unavailable") this._showMapStatus(this._t("radar_unavailable"));
+    else if (this._displayedFrame?.id === this._context().activeFrame?.id) this._hideMapStatus();
   }
 
   _syncTileLayer(L) {
@@ -2118,7 +2887,12 @@ class RainRadarCard extends HTMLElement {
     const token = ++this._overlayToken;
     this._pendingOverlay?.cancel?.();
     this._pendingOverlay = null;
-    if (this._radarLayer && this._radarLayerKey === layerKey) return;
+    if (this._radarLayer && this._radarLayerKey === layerKey) {
+      this._imageFailed = false;
+      this._displayedFrame = frame;
+      this._syncFrameUi(frame, context);
+      return;
+    }
 
     const request = { key: layerKey, promise: null, cancel: null };
     this._pendingOverlay = request;
@@ -2131,9 +2905,8 @@ class RainRadarCard extends HTMLElement {
 
   async _renderRadarOverlay(L, context, layerKey, token, request) {
     const frame = context.activeFrame;
-    if (!this._radarLayer) {
-      this._showMapStatus(this._t("radar_loading"));
-    }
+    this._imageFailed = false;
+    this._showMapProgress(this._t("radar_loading"));
     let overlayEntry = null;
     try {
       overlayEntry = await this._prepareOverlayUrl(
@@ -2144,9 +2917,11 @@ class RainRadarCard extends HTMLElement {
         this._coverageOpacity()
       );
     } catch (error) {
-      if (token === this._overlayToken && !this._radarLayer) {
+      if (token === this._overlayToken) {
+        this._imageFailed = true;
+        this._stop();
         this._showMapStatus(this._t("radar_unavailable"));
-        throw error;
+        this._syncFrameUi(frame, context);
       }
       return;
     }
@@ -2154,13 +2929,12 @@ class RainRadarCard extends HTMLElement {
       return;
     }
 
-    const previousLayer = this._radarLayer;
     const nextLayer = L.imageOverlay(overlayEntry.url, leafletBounds(context.radarBounds), {
       opacity: 0,
       pane: "rainRadar",
       interactive: false,
       className: "rain-radar-overlay",
-      attribution: context.radarMetadata?.attribution || DEFAULT_RADAR_ATTRIBUTION,
+      attribution: `${context.radarMetadata?.attribution || DEFAULT_RADAR_ATTRIBUTION} · <a href="/local/rain_radar/sources.html" target="_blank" rel="noopener noreferrer">${this._t("sources_licenses")}</a>`,
     });
 
     const layerLoaded = this._waitForLayerLoad(nextLayer, request);
@@ -2177,7 +2951,12 @@ class RainRadarCard extends HTMLElement {
       } catch (removeError) {
         // Ignore stale Leaflet layers.
       }
-      if (token === this._overlayToken && !previousLayer) throw error;
+      if (token === this._overlayToken) {
+        this._imageFailed = true;
+        this._stop();
+        this._showMapStatus(this._t("radar_unavailable"));
+        this._syncFrameUi(frame, context);
+      }
       return;
     }
     if (token !== this._overlayToken) {
@@ -2192,6 +2971,9 @@ class RainRadarCard extends HTMLElement {
     this._fadeRadarLayers(nextLayer);
     this._radarLayer = nextLayer;
     this._radarLayerKey = layerKey;
+    this._displayedFrame = frame;
+    this._imageFailed = false;
+    this._syncFrameUi(frame, context);
     this._trimOverlayCache([layerKey]);
   }
 
@@ -2360,6 +3142,8 @@ class RainRadarCard extends HTMLElement {
   }
 
   _removeRadarLayer() {
+    this._displayedFrame = null;
+    this._imageFailed = false;
     this._overlayToken += 1;
     this._pendingOverlay?.cancel?.();
     this._pendingOverlay = null;
@@ -2402,7 +3186,7 @@ class RainRadarCard extends HTMLElement {
         throw new Error("Leaflet ESM loaded but did not expose L.map");
       } catch (err) {
         const jsId = "rain-radar-leaflet-js";
-        return await new Promise((resolve, reject) => {
+        return await this._withTimeout(new Promise((resolve, reject) => {
           try {
             if (window.L && window.L.map) {
               resolve(window.L);
@@ -2423,9 +3207,13 @@ class RainRadarCard extends HTMLElement {
           } catch (error) {
             reject(err || error);
           }
-        });
+        }), 12000, "Leaflet script load timed out");
       }
-    })();
+    })().catch(error => {
+      window.__rainRadarLeafletPromise = null;
+      document.getElementById("rain-radar-leaflet-js")?.remove();
+      throw error;
+    });
 
     return window.__rainRadarLeafletPromise;
   }
@@ -2478,18 +3266,26 @@ class RainRadarCard extends HTMLElement {
     this._userMovedMap = false;
   }
 
+  _showMapProgress(message) {
+    // Layer loading repeats during playback. Only errors belong in the live region.
+    this._setMapMessage(".map-status", "");
+    this._setMapMessage(".map-progress", message);
+  }
+
   _showMapStatus(message) {
-    const status = this.shadowRoot?.querySelector(".map-status");
+    this._setMapMessage(".map-progress", "");
+    this._setMapMessage(".map-status", message);
+  }
+
+  _setMapMessage(selector, message) {
+    const status = this.shadowRoot?.querySelector(selector);
     if (!status) return;
-    status.textContent = message;
-    status.classList.add("show");
+    if (status.textContent !== message) status.textContent = message;
+    status.classList.toggle("show", Boolean(message));
   }
 
   _hideMapStatus() {
-    const status = this.shadowRoot?.querySelector(".map-status");
-    if (!status) return;
-    status.classList.remove("show");
-    status.textContent = "";
+    this._showMapStatus("");
   }
 
   _minZoom() {
@@ -2544,7 +3340,9 @@ class RainRadarCard extends HTMLElement {
   }
 
   _locale() {
-    return { ...this._hass?.locale, language: this._hass?.locale?.language || this._hass?.language || "en" };
+    return { ...this._hass?.locale,
+      timeZone: this._hass?.locale?.time_zone === "server" ? this._hass?.config?.time_zone : undefined,
+      language: this._hass?.locale?.language || this._hass?.language || "en" };
   }
 
   _time(value, date = false) {
@@ -2555,7 +3353,7 @@ class RainRadarCard extends HTMLElement {
     return minuteValue(value) === null ? this._t("unknown") : numberText(value, suffix, this._locale());
   }
 
-  _arrival(value, resolution) {
+  _arrival(value, resolution, anchor) {
     const minutes = minuteValue(value);
     if (minutes === null) return this._t("unknown");
     if (minutes <= 0) return this._t("now");
@@ -2567,7 +3365,7 @@ class RainRadarCard extends HTMLElement {
     const approximate = "";
     const rounded = resolution >= 60 ? Math.round(minutes / 60) * 60 : Math.round(minutes);
     const duration = rounded >= 60 ? `${this._number(Math.floor(rounded / 60))} h${rounded % 60 ? ` ${rounded % 60} min` : ""}` : `${Math.max(1, rounded)} min`;
-    const clock = this._time(new Date(Date.now() + minutes * 60000));
+    const clock = this._time(anchor || new Date(Date.now() + minutes * 60000));
     const format = this._config.arrival_format;
     return approximate + (format === "time" ? clock : format === "minutes" ? `${Math.max(1, rounded)} min` :
       format === "duration_time" || (format === "auto" && rounded >= 60) ? `${duration} (${clock})` : duration);
@@ -2577,24 +3375,25 @@ class RainRadarCard extends HTMLElement {
     if (!frame || frame.kind !== "forecast") return "";
     const rate = minuteValue(frame.rate);
     if (rate === null) return this._t("radar_forecast");
-    return rate < threshold ? this._t("no_rain_forecast") : `${this._number(rate, " mm/h")} · ${this._t("forecast")}`;
+    return !meetsRainThreshold(rate, threshold) ? this._t("no_rain_forecast") : `${this._number(rate, " mm/h")} · ${this._t("forecast")}`;
   }
 
   _forecastValidity(context) {
     const precipitation = context.precipitation;
     const risk = context.risk;
     const stale = precipitation?.attributes?.is_stale === true || context.main?.attributes?.is_stale === true;
-    const precipitationValue = stale ? null : minuteValue(stateText(precipitation, null));
-    const riskNumber = risk?.attributes?.is_stale === true ? null : minuteValue(stateText(risk, null));
+    const precipitationValue = minuteValue(stateText(precipitation, null));
+    const riskNumber = minuteValue(stateText(risk, null));
     const riskValue = riskNumber === 0 && risk?.attributes?.window_complete === false ? null : riskNumber;
-    const rainSoon = stale || (context.main?.state === "off" && precipitation?.attributes?.window_complete === false)
+    const rainSoon = (context.main?.state === "off" && precipitation?.attributes?.window_complete === false)
       ? null : context.main;
     return {
       precipitationValue,
       riskValue,
       rainSoon,
-      pointData: !stale && precipitation?.state !== "unavailable",
-      arrival: !stale && context.arrival?.attributes?.is_stale !== true && context.arrival?.state !== "unavailable",
+      stale,
+      pointData: precipitation?.state !== "unavailable" && (precipitationValue !== null || forecastSamples(precipitation, context.forecastWindow || 60).length > 0),
+      arrival: context.arrival?.state !== "unavailable",
       pointAvailable: precipitationValue !== null || ["on", "off"].includes(rainSoon?.state),
     };
   }
@@ -2606,7 +3405,7 @@ class RainRadarCard extends HTMLElement {
     ]) {
       const element = this.shadowRoot.querySelector(`.${source}-health`);
       const validity = this._forecastValidity(context);
-      const partial = source === "forecast" && quality.status !== "ok" &&
+      const partial = source === "forecast" && !["ok", "stale", "outside_coverage"].includes(quality.status) &&
         (validity.pointAvailable || validity.riskValue !== null);
       const status = partial ? "partial" : quality.status || (source === "radar" && context.timelineFrames.length ? "ok" : "unknown");
       const parts = [`${label}: ${this._t(`quality_${status}`)}`];
@@ -2615,6 +3414,11 @@ class RainRadarCard extends HTMLElement {
         parts.push(this._t(validity.riskValue !== null ? "risk_available" : "risk_unavailable"));
       }
       if (quality.reason) parts.push(this._t(`reason_${quality.reason}`) === `reason_${quality.reason}` ? this._t("reason_provider") : this._t(`reason_${quality.reason}`));
+      // Keep time and age updates readable without re-announcing healthy sources.
+      const summary = parts.join(" · ");
+      if (element.textContent !== summary) element.textContent = summary;
+      this.shadowRoot.querySelector(`.${source}-source`).dataset.status = status;
+      parts.length = 0;
       if (source === "radar") {
         const latest = stateText(context.radarTime, null) || context.timelineFrames.filter((frame) => frame.kind === "observed").at(-1)?.time;
         if (parseTime(latest)) parts.push(`${this._t("latest_radar")} ${this._time(latest)}`);
@@ -2623,8 +3427,9 @@ class RainRadarCard extends HTMLElement {
       if (quality.last_success) parts.push(`${this._t("last_fetch")} ${this._time(quality.last_success)}`);
       if (quality.data_age_seconds != null) parts.push(`${this._t("data_age")} ${this._number(Math.max(0, quality.data_age_seconds / 60))} min`);
       if (quality.next_retry) parts.push(`${this._t("next_retry")} ${this._time(quality.next_retry)}`);
-      element.textContent = parts.join(" · ");
-      element.dataset.status = status;
+      const times = this.shadowRoot.querySelector(`.${source}-times`);
+      const detail = parts.length ? " · " + parts.join(" · ") : "";
+      if (times.textContent !== detail) times.textContent = detail;
     }
   }
 
@@ -2642,176 +3447,8 @@ class RainRadarCard extends HTMLElement {
 
   _t(key) {
     const lang = (this._hass?.locale?.language || this._hass?.language || globalThis.navigator?.language || "en").toLowerCase();
-    const translations = {
-      en: {
-        quality_partial: "Partially available",
-        point_available: "Short-term forecast available",
-        point_unavailable: "Short-term forecast unavailable",
-        risk_available: "Rain risk data available",
-        risk_unavailable: "Rain risk data unavailable",
-        no_arrival_within: "No rain arrival within",
-        partial_window: "Incomplete time window",
-        reason_stale_data: "The weather data is too old",
-        reason_incomplete_window: "Forecast data does not cover the whole time window",
-        reason_missing_timestamp: "The provider has not supplied an observation time",
-        reason_no_frames: "No radar images are available",
-        reason_missing_data: "Weather data is missing",
-        reason_outside_coverage: "The location is outside the provider coverage",
-        reason_missing_precipitation: "Precipitation values are missing",
-        reason_missing_probability: "Rain probability values are missing",
-        reason_timeout: "The provider did not respond in time",
-        reason_network: "Could not connect to the provider",
-        reason_network_error: "Could not connect to the provider",
-        reason_invalid_response: "The provider returned unreadable data",
-        reason_request_failed: "The provider request failed",
-        last_attempt: "Last attempt",
-        tiles_unavailable: "Map tiles unavailable",
-        radar_loading: "Loading radar layer",
-        radar_unavailable: "Radar layer unavailable",
-        radar: "Radar",
-        observation: "Observation",
-        radar_forecast: "Radar forecast",
-        waiting: "Waiting",
-        now: "Now",
-        selected_image: "Selected image",
-        approximately: "Approximately",
-        pause: "Pause",
-        location: "Selected location",
-        map_failed: "Map failed to load",
-        map_loading: "Loading map",
-        no_rain_forecast: "No rain forecast",
-        threshold_wet: "Rain above the selected threshold expected",
-        threshold_dry: "No rain above the selected threshold expected",
-        threshold_method: "Threshold result, not probability",
-        quality_ok: "Available",
-        quality_stale: "Old data",
-        quality_temporarily_unavailable: "Temporarily unavailable",
-        quality_outside_coverage: "Outside coverage",
-        quality_unknown: "Unknown",
-        last_fetch: "Last successful fetch",
-        data_age: "Data age",
-        next_retry: "Next attempt",
-        reason_server_busy: "Provider is busy",
-        reason_rate_limited: "Provider request limit",
-        reason_metadata_unavailable: "Radar metadata could not be refreshed",
-        reason_provider: "Provider data unavailable or incomplete",
-        coverage_legend: "Shading indicates coverage. Areas without data do not mean no rain.",
-        provider_colors: "Provider radar colours. No verified intensity scale. Shading indicates coverage, not rain.",
-        default_title: "Rain risk",
-        status: "Status",
-        arrival: "Arrival",
-        precipitation: "Precipitation",
-        risk: "Rain risk",
-        latest_radar: "Latest radar",
-        coverage: "Coverage",
-        provider: "Provider",
-        forecast: "Forecast",
-        timeline: "Timeline",
-        map: "Map",
-        rain_soon: "Rain soon",
-        no_rain_soon: "No rain soon",
-        rain_unknown: "Rain status unknown",
-        coverage_active: "Radar coverage active",
-        coverage_unknown: "Coverage unknown",
-        stale_radar: "- stale radar data",
-        forecast_data: "Forecast data",
-        forecast_unavailable: "No forecast data",
-        unknown: "Unknown",
-        show_details: "Show details",
-        hide_details: "Hide details",
-        recenter_map: "Recenter map",
-        data_unavailable: "Rain Radar data is unavailable for this location right now.",
-        data_from_met: "Data from MET Norway",
-        play: "Play",
-        previous_frame: "Previous frame",
-        next_frame: "Next frame",
-      },
-      sv: {
-        quality_partial: "Delvis tillgänglig",
-        point_available: "Korttidsprognos tillgänglig",
-        point_unavailable: "Korttidsprognos saknas",
-        risk_available: "Regnriskdata tillgängliga",
-        risk_unavailable: "Regnriskdata saknas",
-        no_arrival_within: "Ingen regnankomst inom",
-        partial_window: "Ofullständigt tidsfönster",
-        reason_stale_data: "Väderdata är för gamla",
-        reason_incomplete_window: "Prognosen täcker inte hela tidsfönstret",
-        reason_missing_timestamp: "Leverantören saknar observationstid",
-        reason_no_frames: "Inga radarbilder finns tillgängliga",
-        reason_missing_data: "Väderdata saknas",
-        reason_outside_coverage: "Platsen ligger utanför leverantörens täckning",
-        reason_missing_precipitation: "Nederbördsvärden saknas",
-        reason_missing_probability: "Värden för regnsannolikhet saknas",
-        reason_timeout: "Leverantören svarade inte i tid",
-        reason_network: "Kunde inte ansluta till leverantören",
-        reason_network_error: "Kunde inte ansluta till leverantören",
-        reason_invalid_response: "Leverantören skickade data som inte kunde läsas",
-        reason_request_failed: "Hämtningen från leverantören misslyckades",
-        last_attempt: "Senaste försök",
-        tiles_unavailable: "Kartbilder saknas",
-        radar_loading: "Laddar radarlager",
-        radar_unavailable: "Radarlagret är otillgängligt",
-        radar: "Radar",
-        observation: "Observation",
-        radar_forecast: "Radarprognos",
-        waiting: "Väntar",
-        now: "Nu",
-        selected_image: "Vald bild",
-        approximately: "Cirka",
-        pause: "Pausa",
-        location: "Vald plats",
-        map_failed: "Kartan kunde inte laddas",
-        map_loading: "Laddar karta",
-        no_rain_forecast: "Inget regn väntas",
-        threshold_wet: "Regn över vald tröskel väntas",
-        threshold_dry: "Inget regn över vald tröskel väntas",
-        threshold_method: "Tröskelutfall, inte sannolikhet",
-        quality_ok: "Tillgänglig",
-        quality_stale: "Gamla data",
-        quality_temporarily_unavailable: "Tillfälligt otillgänglig",
-        quality_outside_coverage: "Utanför täckning",
-        quality_unknown: "Okänd",
-        last_fetch: "Senast hämtad",
-        data_age: "Datans ålder",
-        next_retry: "Nästa försök",
-        reason_server_busy: "Leverantören är upptagen",
-        reason_rate_limited: "Leverantörens anropsgräns",
-        reason_metadata_unavailable: "Radarmetadata kunde inte uppdateras",
-        reason_provider: "Leverantörsdata saknas eller är ofullständiga",
-        coverage_legend: "Skuggning visar täckning. Områden utan data betyder inte uppehåll.",
-        provider_colors: "Leverantörens radarfärger. Ingen verifierad intensitetsskala. Skuggning visar täckning, inte regn.",
-        default_title: "Risk för regn",
-        status: "Status",
-        arrival: "Ankomst",
-        precipitation: "Nederbörd",
-        risk: "Regnrisk",
-        latest_radar: "Senaste radar",
-        coverage: "Täckning",
-        provider: "Källa",
-        forecast: "Prognos",
-        timeline: "Tidslinje",
-        map: "Karta",
-        rain_soon: "Regn snart",
-        no_rain_soon: "Inget regn snart",
-        rain_unknown: "Regnstatus okänd",
-        coverage_active: "Radartäckning aktiv",
-        coverage_unknown: "Täckning okänd",
-        stale_radar: "- gammal radardata",
-        forecast_data: "Prognosdata",
-        forecast_unavailable: "Ingen prognosdata",
-        unknown: "Okänt",
-        show_details: "Visa detaljer",
-        hide_details: "Dölj detaljer",
-        recenter_map: "Centrera kartan",
-        data_unavailable: "Rain Radar-data är inte tillgänglig för den här platsen just nu.",
-        data_from_met: "Data från MET Norway",
-        play: "Spela",
-        previous_frame: "Föregående bild",
-        next_frame: "Nästa bild",
-      },
-    };
-    const dictionary = lang.startsWith("sv") ? translations.sv : translations.en;
-    return dictionary[key] || translations.en[key] || key;
+    const dictionary = CARD_TRANSLATIONS[cardLanguage(lang)];
+    return dictionary[key] || CARD_TRANSLATIONS.en[key] || key;
   }
 
   _mapConfigKeyForConfig() {
@@ -2941,6 +3578,9 @@ class RainRadarCardEditor extends HTMLElement {
           min-height: 32px;
           min-width: 32px;
           padding: 0;
+        }
+        @media (pointer: coarse) {
+          .order-btn { min-height: 44px; min-width: 44px; }
         }
         .order-btn[disabled] {
           cursor: default;
@@ -3116,13 +3756,13 @@ class RainRadarCardEditor extends HTMLElement {
   }
 
   _editorLanguage() {
-    return (this._hass?.locale?.language || this._hass?.language || "en").toLowerCase().startsWith("sv") ? "sv" : "en";
+    return cardLanguage(this._hass?.locale?.language || this._hass?.language);
   }
 
   _editorText(value) {
     const language = this._editorLanguage();
-    const swedish = {"Entity": "Rain Radar-plats (entitet)", "Title": "Rubrik", "Show icon": "Visa ikon", "Status background": "Statusbakgrund", "Show map": "Visa karta", "Show radar legend and attribution": "Visa radarförklaring och källor", "Show provider info panel": "Visa källinformation", "Show location marker": "Visa platsmarkör", "Show map zoom controls": "Visa zoomknappar", "Allow scroll wheel zoom": "Tillåt zoom med rullhjul", "Default zoom": "Standardzoom", "Minimum zoom": "Minsta zoom", "Maximum zoom": "Största zoom", "Forecast window": "Prognosfönster", "Arrival format": "Ankomstformat", "Auto": "Automatiskt", "Minutes": "Minuter", "Hours and minutes": "Timmar och minuter", "Clock time": "Klockslag", "Hours, minutes and time": "Timmar, minuter och klockslag", "Radar opacity": "Radarns opacitet", "Coverage opacity": "Täckningens opacitet", "Animation frame interval (ms)": "Tid mellan bilder (ms)", "Default animation mode": "Animation vid start", "Paused": "Pausad", "Playing": "Spelar", "Map height": "Karthöjd", "Attributes and details": "Attribut och detaljer", "Details": "Detaljer", "Move up": "Flytta upp", "Move down": "Flytta ned", "Status": "Status", "Arrival": "Ankomst", "Precipitation": "Nederbörd", "Rain risk": "Regnrisk", "Latest radar": "Senaste radar", "Coverage": "Täckning", "Provider": "Källa", "Forecast": "Prognos", "Timeline": "Tidslinje", "Map": "Karta"};
-    return language.startsWith("sv") ? swedish[value] || value : value;
+
+    return EDITOR_TRANSLATIONS[language]?.[value] || value;
   }
 
   _computeLabel = (schema) => this._editorText(schema.label || schema.name);

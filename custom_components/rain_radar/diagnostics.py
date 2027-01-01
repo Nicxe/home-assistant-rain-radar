@@ -18,9 +18,11 @@ from .const import (
     DEFAULT_FORECAST_PROVIDER,
     DEFAULT_RADAR_AREA,
     DEFAULT_RADAR_PROVIDER,
+    MET_NO_LOCATIONFORECAST_COMPLETE_URL,
+    PROVIDER_MET_NO,
 )
 
-TO_REDACT = {CONF_CONTACT}
+TO_REDACT = {CONF_CONTACT, CONF_LATITUDE, CONF_LONGITUDE, "title", "name", "unique_id"}
 
 
 async def async_get_config_entry_diagnostics(
@@ -30,12 +32,6 @@ async def async_get_config_entry_diagnostics(
     """Return diagnostics for a config entry."""
     data = dict(entry.data)
     options = dict(entry.options)
-
-    for payload in (data, options):
-        if CONF_LATITUDE in payload:
-            payload[CONF_LATITUDE] = round(float(payload[CONF_LATITUDE]), 2)
-        if CONF_LONGITUDE in payload:
-            payload[CONF_LONGITUDE] = round(float(payload[CONF_LONGITUDE]), 2)
 
     runtime_data = getattr(entry, "runtime_data", None)
     coordinator = runtime_data.coordinator if runtime_data else None
@@ -48,12 +44,35 @@ async def async_get_config_entry_diagnostics(
     )
     forecast_request = getattr(forecast_provider, "diagnostics", {})
 
+    scheduled = (
+        hass.data.get("rain_radar_scheduled_json", {}).get(
+            MET_NO_LOCATIONFORECAST_COMPLETE_URL
+        )
+        if getattr(forecast_provider, "provider_id", None) == PROVIDER_MET_NO
+        else None
+    )
+
     return async_redact_data(
         {
             "entry": {
                 "title": entry.title,
                 "data": data,
                 "options": options,
+            },
+            "updates": getattr(coordinator, "update_stats", None),
+            "http": {
+                "radar_metadata": getattr(
+                    getattr(runtime_provider, "client", None), "response_stats", None
+                ),
+                "radar_images": getattr(
+                    getattr(runtime_data, "client", None), "response_stats", None
+                ),
+                "met_locationforecast_shared": getattr(
+                    scheduled, "response_stats", None
+                ),
+                "entry_forecast": getattr(
+                    getattr(forecast_provider, "client", None), "response_stats", None
+                ),
             },
             "provider": {
                 "id": coordinator_data.provider_status.provider_id

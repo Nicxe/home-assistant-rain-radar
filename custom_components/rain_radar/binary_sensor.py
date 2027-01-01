@@ -48,7 +48,9 @@ BINARY_SENSORS: tuple[RainRadarBinarySensorDescription, ...] = (
         translation_key="radar_coverage",
         icon="mdi:radar",
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda data: data.radar_frames.coverage_status == CoverageStatus.OK,
+        value_fn=lambda data: None
+        if data.radar_frames.coverage_status == CoverageStatus.UNKNOWN
+        else data.radar_frames.coverage_status == CoverageStatus.OK,
     ),
 )
 
@@ -108,6 +110,11 @@ class RainRadarBinarySensor(RainRadarEntity, BinarySensorEntity):
             return {}
         return {
             **self.source_attributes,
+            **(
+                {"coverage_scope": "regional_image_feed"}
+                if self.entity_description.key == "radar_coverage"
+                else {}
+            ),
             ATTRIBUTION: self.coordinator.data.provider_status.attribution,
             ATTR_ENTRY_ID: self._entry_id,
             ATTR_ENTITY_KEY: self.entity_description.key,

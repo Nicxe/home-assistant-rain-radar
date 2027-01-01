@@ -145,7 +145,9 @@ async def test_regnradar_parses_nordic_coverage_frames() -> None:
     assert frames.bounds.west == pytest.approx(-8.03410177882381)
     assert frames.image_size.width == 2392
     assert frames.image_size.height == 2265
-    assert frames.frames[0].frame_id == "regnradar-nordic-obs-20260629T040000Z"
+    assert frames.frames[0].frame_id.startswith(
+        "regnradar-nordic-obs-20260629T040000Z-"
+    )
     assert frames.frames[0].source_url == "https://api.regnradar.se/radar/file/a.png"
     assert frames.frames[1].frame_type == "fcst"
     assert frames.frames[1].label == "06:05"
@@ -173,7 +175,9 @@ async def test_regnradar_selects_configured_area() -> None:
     assert frames.bounds is not None
     assert frames.bounds.south == pytest.approx(53.6813981284917)
     assert frames.bounds.east == pytest.approx(29.7811924432583)
-    assert frames.frames[0].frame_id == "regnradar-sweden-obs-20260629T040000Z"
+    assert frames.frames[0].frame_id.startswith(
+        "regnradar-sweden-obs-20260629T040000Z-"
+    )
 
 
 @pytest.mark.asyncio
@@ -270,8 +274,10 @@ async def test_old_images_are_stale_despite_fresh_http_cache():
 
 async def test_multiple_locations_share_regnradar_metadata(hass, monkeypatch):
     """The common area listing is fetched only once across config entries."""
+    from pytest_homeassistant.common import MockConfigEntry
+
+    from custom_components.rain_radar import _acquire_radar_clients
     from custom_components.rain_radar import api as api_module
-    from custom_components.rain_radar.api import RainRadarApiClient
 
     from .test_api import _Response, _SequenceSession
 
@@ -281,13 +287,17 @@ async def test_multiple_locations_share_regnradar_metadata(hass, monkeypatch):
     monkeypatch.setattr(
         api_module.aiohttp_client, "async_get_clientsession", lambda hass: session
     )
-    providers = [
-        RegnradarProvider(
-            RainRadarApiClient(hass, "same-contact"),
-            forecast_provider=FakeForecastProvider(),
+    providers = []
+    for _ in range(2):
+        entry = MockConfigEntry(domain="rain_radar")
+        entry.add_to_hass(hass)
+        radar = _acquire_radar_clients(hass, entry)
+        providers.append(
+            RegnradarProvider(
+                radar.metadata,
+                forecast_provider=FakeForecastProvider(),
+            )
         )
-        for _ in range(2)
-    ]
     await providers[0].async_get_radar_frames(Location(59, 18), _options("sweden"))
     await providers[1].async_get_radar_frames(Location(60, 17), _options("nordic"))
     assert len(session.request_headers) == 1
@@ -332,7 +342,9 @@ async def test_live_regnradar_timestamp_format(field, value):
     frames = await provider.async_get_radar_frames(
         Location(59, 18), _options("denmark")
     )
-    assert frames.latest_time == datetime(2026, 9, 6, 10, tzinfo=UTC)
+    assert frames.latest_time == (
+        None if field == "created_at" else datetime(2026, 9, 6, 10, tzinfo=UTC)
+    )
 
 
 async def test_http_revalidation_deadline_does_not_age_fresh_observation():
@@ -363,3 +375,29 @@ async def test_http_revalidation_deadline_does_not_age_fresh_observation():
     )
     assert not frames.is_stale
     assert provider.radar_last_success == now
+
+
+def test_revised_image_at_same_valid_time_has_separate_cache_identity():
+    from custom_components.rain_radar.providers.regnradar import _frame_id_for
+
+    time = datetime(2026, 12, 31, tzinfo=UTC)
+    first = _frame_id_for(
+        "nordic", "fcst", time, "https://api.regnradar.se/radar/file/first.png"
+    )
+    revised = _frame_id_for(
+        "nordic", "fcst", time, "https://api.regnradar.se/radar/file/revised.png"
+    )
+    assert first != revised
+    assert first == _frame_id_for(
+        "nordic", "fcst", time, "https://api.regnradar.se/radar/file/first.png"
+    )
+
+
+@pytest.mark.asyncio
+async def test_missing_region_is_not_geographical_noncoverage():
+    provider = RegnradarProvider(
+        FakeClient({}), forecast_provider=FakeForecastProvider()
+    )
+    result = await provider.async_get_radar_frames(Location(59, 18), _options())
+    assert result.coverage_status == CoverageStatus.UNKNOWN
+    assert provider.radar_error_reason == "missing_region"

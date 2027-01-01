@@ -2,6 +2,7 @@
   "domain": "rain_radar",
   "name": "Rain Radar",
   "after_dependencies": ["lovelace"],
+  "categories": ["weather_alerts.forecasts"],
   "codeowners": ["@Nicxe"],
   "config_flow": true,
   "dependencies": ["http"],

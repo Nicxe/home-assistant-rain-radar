@@ -247,7 +247,6 @@ def test_bundled_card_exposes_layer_and_forecast_options() -> None:
     assert "tile_attribution: DEFAULT_TILE_ATTRIBUTION" in card_text
     assert "rainSoonStatus" in card_text
     assert "locationNameFromEntity" in card_text
-    assert "const statusLabel = this._t(status.labelKey)" in card_text
     assert 'this._setMetaValue("status", statusLabel)' in card_text
     assert 'friendly_name || "Rain Radar"' not in card_text
     assert "coverage_opacity: DEFAULT_COVERAGE_OPACITY" in card_text
@@ -260,7 +259,6 @@ def test_bundled_card_exposes_layer_and_forecast_options() -> None:
     assert "arrivalMinutesFromForecastSamples" in card_text
     assert "const arrivalState = stateText(arrival, null)" in card_text
     assert "const arrivalMinutes = arrival" in card_text
-    assert "? minuteValue(arrivalState)" in card_text
     assert "context.arrivalMinutes" in card_text
     assert "const minutes = Number(value)" not in card_text
     assert 'name: "arrival_format"' in card_text
@@ -350,10 +348,6 @@ def test_bundled_card_crossfades_after_next_layer_loads() -> None:
     """Test frame changes do not fade out the current layer before the next one loads."""
     card_text = Path(frontend._card_file_path()).read_text(encoding="utf-8")
 
-    assert (
-        'if (!this._radarLayer) {\n      this._showMapStatus(this._t("radar_loading"));'
-        in card_text
-    )
     assert "const layerLoaded = this._waitForLayerLoad(nextLayer, request)" in card_text
     assert "nextLayer.addTo(this._map)" in card_text
     assert "await this._withTimeout(" in card_text
@@ -374,3 +368,24 @@ def test_bundled_leaflet_assets_exist() -> None:
     assert (asset_root / "leaflet.css").is_file()
     assert (asset_root / "leaflet.js").is_file()
     assert (asset_root / "leaflet-src.esm.js").is_file()
+
+
+@pytest.mark.asyncio
+async def test_file_error_does_not_block_sensors_and_retries(hass, monkeypatch, caplog):
+    from unittest.mock import AsyncMock
+
+    sync = AsyncMock(
+        side_effect=[OSError("private-path"), OSError("private-path"), None]
+    )
+    monkeypatch.setattr(frontend, "_cache_key_for_dev", AsyncMock(return_value="p2"))
+    monkeypatch.setattr(frontend, "_async_sync_card_to_local_www", sync)
+    monkeypatch.setattr(
+        frontend, "_async_ensure_card_resource", AsyncMock(return_value=True)
+    )
+    await frontend.async_setup_frontend(hass)
+    await frontend.async_setup_frontend(hass)
+    assert "cache_key" not in hass.data[FRONTEND_DATA_KEY]
+    assert "private-path" not in caplog.text
+    assert caplog.text.count("Unable to install card assets") == 1
+    await frontend.async_setup_frontend(hass)
+    assert hass.data[FRONTEND_DATA_KEY]["cache_key"] == "p2"

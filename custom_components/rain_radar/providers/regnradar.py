@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 import hashlib
 import logging
+import re
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -86,10 +87,6 @@ class RegnradarProvider:
         self.radar_next_retry: datetime | None = None
         self.radar_last_attempt: datetime | None = None
         self.radar_last_success: datetime | None = None
-        self._metadata_client = client
-        if isinstance(client, RainRadarApiClient):
-            shared = client.hass.data.setdefault("rain_radar_metadata_clients", {})
-            self._metadata_client = shared.setdefault(client.contact, client)
 
     @property
     def provider_id(self) -> str:
@@ -141,14 +138,16 @@ class RegnradarProvider:
         area = _radar_area(options.radar_area)
         self.radar_last_attempt = datetime.now(UTC)
         try:
-            payload, cache = await self._metadata_client.async_get_json(
+            payload, cache = await self.client.async_get_json(
                 "regnradar_radar",
                 REGNRADAR_RADAR_URL,
                 request_timeout=10,
                 default_cache_ttl=60,
             )
         except RainRadarApiError as err:
-            _LOGGER.debug("Unable to fetch Regnradar frame metadata: %s", err)
+            _LOGGER.debug(
+                "Unable to fetch Regnradar frame metadata: %s", type(err).__name__
+            )
             self.radar_error_reason = err.reason or "request_failed"
             self.radar_last_error = type(err).__name__
             self.radar_next_retry = err.next_retry
@@ -166,8 +165,9 @@ class RegnradarProvider:
 
         area_payload = payload.get(area)
         if not isinstance(area_payload, dict):
-            self._radar_coverage_status = CoverageStatus.OUTSIDE_COVERAGE
-            return _empty_frame_set(area, CoverageStatus.OUTSIDE_COVERAGE)
+            self.radar_error_reason = "missing_region"
+            self._radar_coverage_status = CoverageStatus.UNKNOWN
+            return _empty_frame_set(area, CoverageStatus.UNKNOWN)
 
         self.radar_last_success = cache.fetched_at
         frames = _parse_radar_frames(area, area_payload)
@@ -226,12 +226,12 @@ def _parse_radar_frames(area: str, payload: dict[str, Any]) -> list[RadarFrame]:
         url = _normalize_image_url(item.get("image_url"))
         if url is None:
             continue
-        frame_time = (
-            _parse_datetime(item.get("time_utc"))
-            or _parse_datetime(item.get("time_js"))
-            or _parse_datetime(item.get("created_at"))
+        frame_time = _parse_datetime(item.get("time_utc")) or _parse_datetime(
+            item.get("time_js")
         )
         frame_type = str(item.get("type") or "obs")
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,48}", frame_type):
+            continue
         frame_id = _frame_id_for(area, frame_type, frame_time, url)
         frames.append(
             RadarFrame(
@@ -257,7 +257,7 @@ def _latest_observed_frame_time(frames: list[RadarFrame]) -> datetime | None:
             frame.time
             for frame in frames
             if frame.time is not None
-            and frame.frame_type.lower() not in {"fcst", "forecast"}
+            and frame.frame_type.lower() in {"obs", "observed", "observation"}
         ),
         default=None,
     )
@@ -267,12 +267,14 @@ def _normalize_image_url(value: Any) -> str | None:
     if not isinstance(value, str):
         return None
     url = f"https:{value}" if value.startswith("//") else value
+    if not url.isprintable() or not url.startswith(
+        "https://api.regnradar.se/radar/file/"
+    ):
+        return None
     split = urlsplit(url)
-    if (
-        split.scheme != "https"
-        or split.netloc != "api.regnradar.se"
-        or not split.path.startswith("/radar/file/")
-        or not split.path.endswith(".png")
+    if split.fragment or not re.fullmatch(
+        r"/radar/file/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*[.]png",
+        split.path,
     ):
         return None
     return url
@@ -307,7 +309,11 @@ def _frame_id_for(
     url: str,
 ) -> str:
     if frame_time is not None:
-        suffix = frame_time.strftime("%Y%m%dT%H%M%SZ")
+        suffix = (
+            frame_time.strftime("%Y%m%dT%H%M%SZ")
+            + "-"
+            + hashlib.sha256(url.encode()).hexdigest()[:12]
+        )
     else:
         suffix = hashlib.sha1(url.encode()).hexdigest()[:12]
     return f"regnradar-{area}-{frame_type}-{suffix}"
