@@ -53,10 +53,12 @@ not a claim that GitHub CI or the minimum supported Core has been run.
 
 ## Isolated Linux compatibility matrix
 
-The manual `Core compatibility` workflow is prepared locally. Its three pinned
-Core versions are 2026.3.0, 2026.12.4 and 2027.1.0b0. It has not been run on
-GitHub. The existing Validate workflow is unchanged. Check available release
-versions before updating these pins; a beta result applies only to that beta.
+The `Core compatibility` workflow runs on pushes to `dev` that change the
+workflow itself or `scripts/check-core-imports.py`. This lets us verify the
+matrix before the workflow reaches the default branch. Manual dispatch is
+available once the workflow is on the default branch. The three pinned Core
+versions are 2026.3.0, 2026.12.4 and 2027.1.0b0. Check available release
+versions before updating these pins. Results apply only to the versions tested.
 
 The current and next-version lanes install their matching official
 `pytest-homeassistant` package and run the complete integration suite. The

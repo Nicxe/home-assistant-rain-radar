@@ -2,18 +2,13 @@
 
 from homeassistant.setup import async_setup_component
 import pytest
+from pytest_homeassistant.common import async_mock_service
 
 
 @pytest.mark.parametrize("recover", [False, True])
 async def test_notification_and_recovery_policies(hass, recover):
     """Unknown and stale data do not act; recovery is explicitly opt-in."""
-    calls = []
-
-    async def record(call):
-        calls.append(call)
-        hass.states.async_set("cover.audit_test", "closed")
-
-    hass.services.async_register("audit_test", "record", record)
+    calls = async_mock_service(hass, "audit_test", "record")
     quality = {"is_stale": False, "window_complete": True}
     hass.states.async_set("binary_sensor.audit_rain", "off", quality)
     hass.states.async_set("cover.audit_test", "open")
@@ -56,6 +51,7 @@ async def test_notification_and_recovery_policies(hass, recover):
     await transition("off")
     await transition("on")
     assert len(calls) == 1
+    hass.states.async_set("cover.audit_test", "closed")
     await transition("unavailable")
     await transition("on")
     assert (
@@ -76,12 +72,7 @@ async def test_numeric_notification_requires_known_crossing(hass, gap):
     """Replay a reload and require two valid samples for a new notification."""
     entity = "sensor.audit_risk"
     quality = {"is_stale": False, "window_complete": True}
-    calls = []
-
-    async def record(call):
-        calls.append(hass.states.get(entity).state)
-
-    hass.services.async_register("audit_test", "record", record)
+    calls = async_mock_service(hass, "audit_test", "record")
     hass.states.async_set(entity, "60", quality)
     assert await async_setup_component(
         hass,
@@ -106,7 +97,12 @@ async def test_numeric_notification_requires_known_crossing(hass, gap):
                             ),
                         }
                     ],
-                    "actions": [{"action": "audit_test.record"}],
+                    "actions": [
+                        {
+                            "action": "audit_test.record",
+                            "data": {"risk": "{{ trigger.to_state.state | int }}"},
+                        }
+                    ],
                 }
             ]
         },
@@ -118,7 +114,7 @@ async def test_numeric_notification_requires_known_crossing(hass, gap):
         await hass.async_block_till_done()
 
     await transition("70")
-    assert calls == ["70"]
+    assert [call.data["risk"] for call in calls] == [70]
     await transition(gap, {})
     await transition("70")
     await transition("60")
@@ -131,7 +127,7 @@ async def test_numeric_notification_requires_known_crossing(hass, gap):
         await transition("50")
         await transition("75", invalid)
         await transition("76")
-    assert calls == ["70"]
+    assert [call.data["risk"] for call in calls] == [70]
     await transition("60")
     await transition("61")
-    assert calls == ["70", "61"]
+    assert [call.data["risk"] for call in calls] == [70, 61]

@@ -1,8 +1,13 @@
 name: Core compatibility
 
-# Deliberately manual: prepare locally, run only after GitHub delivery is approved.
 on:
   workflow_dispatch:
+  # Exercise the matrix on dev before manual dispatch is available on main.
+  push:
+    branches: [dev]
+    paths:
+      - ".github/workflows/compatibility.yml"
+      - "scripts/check-core-imports.py"
 
 permissions:
   contents: read
