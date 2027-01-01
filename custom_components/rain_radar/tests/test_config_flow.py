@@ -230,6 +230,11 @@ async def test_migrate_entry_splits_legacy_provider(
     assert entry.options[CONF_FORECAST_PROVIDER] == DEFAULT_FORECAST_PROVIDER
     assert entry.options[CONF_RADAR_AREA] == "denmark"
 
+    # Core must accept the migrated version before the user can edit options.
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] == FlowResultType.FORM
+    hass.config_entries.options.async_abort(result["flow_id"])
+
 
 async def test_sampling_radius_hidden_and_defaulted(hass: HomeAssistant) -> None:
     """Unused sampling must not be required from users."""

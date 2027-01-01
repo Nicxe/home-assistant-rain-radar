@@ -56,7 +56,7 @@ def load_fixture(filename: str) -> dict[str, Any] | list[Any]:
 
 @pytest.fixture
 def rain_radar_config_entry() -> MockConfigEntry:
-    """Return a Rain Radar config entry."""
+    """Return a current entry. Legacy migration tests supply their own version."""
     return MockConfigEntry(
         domain=DOMAIN,
         title="Home",
@@ -74,5 +74,5 @@ def rain_radar_config_entry() -> MockConfigEntry:
             CONF_RAIN_RISK_HORIZON_HOURS: 12,
         },
         entry_id="test_entry_id",
-        version=1,
+        version=2,
     )
