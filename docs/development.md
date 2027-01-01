@@ -105,3 +105,37 @@ client. Each HTTP client keeps up to 256 responses and 32 MiB of decoded body
 bytes. These counters exclude Python object overhead, browser memory and
 separately scheduled MET requests. Use them to check for unexpected provider
 changes before adjusting the limits.
+
+### Comparing diagnostics over time
+
+Take two diagnostics exports while the same entry is loaded. Check each HTTP
+client's `since` before subtracting counts. Radar totals are shared by all
+active locations. The `entry_forecast` client covers that location's direct
+requests. With MET, `met_locationforecast_shared` reports the shared scheduled
+client across locations and reloads. Avoid summing shared totals across exports.
+DMI may also satisfy a request from its separate shared manager.
+
+- `requests_started` counts calls to the HTTP session after admission. The
+  `http_status` histogram includes conditional responses and HTTP failures.
+  Timeouts before response headers have no status.
+- `failed_fetches` counts failed fetch operations, including invalid data and
+  queue timeouts. `retries` counts new fetch operations after an earlier failure
+  for the same key. Counters do not change provider schedules.
+- `cache_hits`, `shared_waits`, `backoff_hits` and `scheduled_hits` distinguish
+  fresh cache reuse, concurrent consumers, suppressed retries and requests
+  held by a provider's minimum interval.
+- `completed_body_bytes` sums completely read JSON and image bodies before
+  validation, after decompression. It excludes error text, interrupted reads,
+  headers, transport overhead and map tiles requested by the browser.
+
+The entry's `updates` section counts coordinator cycles for precipitation,
+rain risk and radar, including total outages. Each cycle has one outcome per
+product. An explicit incomplete window counts as partial. Stale data takes
+priority over partial data. Missing window metadata is unknown. Recovery time
+runs from the first observed outage to the next complete window or healthy
+radar cycle, in seconds. Outside coverage ends tracking without recording a
+recovery. Timing is limited by the update cadence.
+
+Counters are in memory. An entry reload resets its cycle counts. The last
+unload resets shared radar totals. A restart resets everything. Diagnostics
+do not add entity attributes, Recorder rows, periodic jobs or external reports.

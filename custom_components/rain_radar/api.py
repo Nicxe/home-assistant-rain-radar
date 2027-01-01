@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import asyncio
-from collections import OrderedDict
-from collections.abc import Callable, Coroutine
+from collections import Counter, OrderedDict
+from collections.abc import AsyncIterator, Callable, Coroutine
+from contextlib import asynccontextmanager
 from copy import copy
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -16,7 +17,7 @@ import math
 import random
 from typing import Any
 
-from aiohttp import ClientError, ClientResponse
+from aiohttp import ClientError, ClientResponse, ClientSession
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import aiohttp_client
 from PIL import Image
@@ -108,11 +109,31 @@ class RainRadarApiClient:
         self.last_attempt: datetime | None = None
         self.last_success: datetime | None = None
         self.last_response_bytes: int | None = None
+        self._started_at = datetime.now(UTC)
+        self._http_status: Counter[str] = Counter()
+        self._requests_started = 0
+        self._completed_body_bytes = 0
+        self._failed_fetches = 0
+        self._cache_hits = 0
+        self._shared_waits = 0
+        self._backoff_hits = 0
+        self._scheduled_hits = 0
+        self._retries = 0
 
     @property
-    def response_stats(self) -> dict[str, int | None]:
+    def response_stats(self) -> dict[str, Any]:
         """Expose counts without request identifiers, coordinates or URLs."""
         return {
+            "since": self._started_at.isoformat(),
+            "requests_started": self._requests_started,
+            "http_status": dict(self._http_status),
+            "completed_body_bytes": self._completed_body_bytes,
+            "failed_fetches": self._failed_fetches,
+            "cache_hits": self._cache_hits,
+            "shared_waits": self._shared_waits,
+            "backoff_hits": self._backoff_hits,
+            "scheduled_hits": self._scheduled_hits,
+            "retries": self._retries,
             "last_body_bytes": self.last_response_bytes,
             "cached_body_bytes": sum(item.size for item in self._cache.values()),
             "cached_responses": len(self._cache),
@@ -156,6 +177,7 @@ class RainRadarApiClient:
         now = datetime.now(UTC)
         cached = self._cache.get(cache_key)
         if cached and cached.metadata.expires_at and cached.metadata.expires_at > now:
+            self._cache_hits += 1
             self._cache.move_to_end(cache_key)
             metadata = replace(cached.metadata, from_cache=True)
             if isinstance(cached.payload, bytes):
@@ -166,11 +188,14 @@ class RainRadarApiClient:
                 )
             return cached.payload, metadata
         if (task := self._inflight.get(cache_key)) and not task.done():
+            self._shared_waits += 1
             return await asyncio.shield(task)
         failure = self._failures.get(cache_key)
         if failure and failure[0] > now:
+            self._backoff_hits += 1
             raise copy(failure[1])
         if (not_before := self._not_before.get(cache_key)) and not_before > now:
+            self._scheduled_hits += 1
             if cached and not cached.metadata.no_cache:
                 return cached.payload, replace(cached.metadata, from_cache=True)
             error = RainRadarApiTemporaryError(
@@ -181,6 +206,8 @@ class RainRadarApiClient:
             raise error
 
         async def run() -> tuple:
+            if failure:
+                self._retries += 1
             self.last_attempt = datetime.now(UTC)
             if minimum_interval:
                 self._not_before = {
@@ -194,6 +221,7 @@ class RainRadarApiClient:
             try:
                 result = await fetch()
             except RainRadarApiError as err:
+                self._failed_fetches += 1
                 err.last_attempt = self.last_attempt
                 count = failure[2] + 1 if failure else 1
                 delay = min(900, 30 * 2 ** min(count - 1, 5)) * random.uniform(1, 1.2)
@@ -252,6 +280,22 @@ class RainRadarApiClient:
             cache_key, lambda: self._async_fetch_bytes(cache_key, url, **kwargs)
         )
 
+    @asynccontextmanager
+    async def _request(
+        self,
+        session: ClientSession,
+        url: str,
+        params: dict[str, Any] | None,
+        headers: dict[str, str],
+    ) -> AsyncIterator[ClientResponse]:
+        """Count HTTP attempts after admission, without saving request details."""
+        self._requests_started += 1
+        async with session.get(
+            url, params=params, headers=headers, allow_redirects=False
+        ) as response:
+            self._http_status[str(response.status)] += 1
+            yield response
+
     async def _async_fetch_json(
         self,
         cache_key: str,
@@ -269,9 +313,7 @@ class RainRadarApiClient:
 
         try:
             async with asyncio.timeout(request_timeout):
-                async with session.get(
-                    url, params=params, headers=headers, allow_redirects=False
-                ) as response:
+                async with self._request(session, url, params, headers) as response:
                     if response.status == 304:
                         if cached is None:
                             raise RainRadarApiError(
@@ -300,6 +342,7 @@ class RainRadarApiClient:
                         raise _invalid_response(response)
                     raw = await _read_limited(response, _MAX_JSON_BYTES)
                     self.last_response_bytes = len(raw)
+                    self._completed_body_bytes += self.last_response_bytes
                     try:
                         payload = (
                             await self.hass.async_add_executor_job(json.loads, raw)
@@ -354,9 +397,7 @@ class RainRadarApiClient:
             async with (
                 asyncio.timeout(request_timeout),
                 slots,
-                session.get(
-                    url, params=params, headers=headers, allow_redirects=False
-                ) as response,
+                self._request(session, url, params, headers) as response,
             ):
                 if response.status == 304:
                     if cached is None:
@@ -388,6 +429,7 @@ class RainRadarApiClient:
                     raise _invalid_response(response)
                 payload = await _read_limited(response, _MAX_IMAGE_BYTES)
                 self.last_response_bytes = len(payload)
+                self._completed_body_bytes += self.last_response_bytes
                 if not await self.hass.async_add_executor_job(_is_radar_png, payload):
                     raise _invalid_response(response)
                 metadata = _cache_metadata_from_response(response)

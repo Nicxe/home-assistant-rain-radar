@@ -46,3 +46,56 @@ current states and the bundled live card remain functional. No Recorder filters,
 retention, history attributes or statistics were changed during this stage.
 
 Reference: [Home Assistant sensor state classes](https://developers.home-assistant.io/docs/core/entity/sensor/#available-state-classes).
+
+## Compare a graph before migrating
+
+Preview the two cards side by side in a temporary view. Use the existing
+entity ID, and repeat with the arrival sensor. Both examples work with
+the current integration. No statistics migration has been applied.
+
+```yaml
+type: horizontal-stack
+cards:
+  - type: statistics-graph
+    entities:
+      - sensor.home_rain_risk_12h
+    days_to_show: 1
+    period: hour
+    stat_types: [mean]
+    chart_type: line
+  - type: history-graph
+    entities:
+      - sensor.home_rain_risk_12h
+    hours_to_show: 24
+```
+
+The left card shows hourly means. The right card shows recorded states within
+the detailed history retention window. HAdev rendered both on 1 January 2027.
+An hourly mean can hide peaks and the time of a threshold crossing. State
+history can include gaps during interruptions. It cannot replace long-term
+aggregates after detailed states expire. Keep the existing graph if a user
+depends on hourly statistics. A future migration needs a separate release
+decision, a verified history window and a plan for consumers of long-term data.
+
+## Measure a standalone SQLite snapshot
+
+Use a verified, complete SQLite backup of a Home Assistant Recorder database
+with the modern shared-attribute schema. Work on a private, detached local copy.
+Do not pass a running database, a network mount or a lone copy of a live WAL
+database. SQLite's immutable mode assumes the file will never change. The tool
+rejects sidecar files and checks integrity, but cannot detect missing unmerged
+transactions from a copied main file. Never delete sidecars to make a copy pass.
+
+Run from the repository root with the actual entity IDs, including renamed ones.
+
+```sh
+python scripts/recorder_report.py /path/to/offline-snapshot.sqlite \
+  sensor.home_rain_risk_12h sensor.home_rain_arrival
+```
+
+The report covers all retained state rows for the selected IDs and counts the
+bytes in each distinct shared attribute record once. The combined total also
+deduplicates across the selected IDs. Other entities may reference the same
+records, so these numbers cannot predict reclaimable disk space. They exclude
+legacy inline attributes, database overhead, indexes and statistics tables.
+Keep the output private because it contains the supplied entity IDs.

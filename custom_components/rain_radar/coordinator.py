@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections import Counter
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 import logging
@@ -47,6 +48,57 @@ class RainRadarData:
     rain_risk_available: bool = True
 
 
+@dataclass(slots=True)
+class _UpdateStats:
+    """Keep only aggregated outcomes and the most recent recovery time."""
+
+    counts: Counter[str] = field(default_factory=Counter)
+    latest: str | None = None
+    unavailable_since: datetime | None = None
+    last_recovery_seconds: int | None = None
+
+    def record(self, outcome: str, now: datetime) -> None:
+        self.counts[outcome] += 1
+        self.latest = outcome
+        if outcome == "unavailable":
+            self.unavailable_since = self.unavailable_since or now
+        elif outcome in ("complete", "ok") and self.unavailable_since is not None:
+            self.last_recovery_seconds = _age(self.unavailable_since, now)
+            self.unavailable_since = None
+        elif outcome == "outside_coverage":
+            self.unavailable_since = None
+
+    def snapshot(self) -> dict:
+        return {
+            "counts": dict(self.counts),
+            "latest": self.latest,
+            "unavailable_since": self.unavailable_since.isoformat()
+            if self.unavailable_since
+            else None,
+            "last_recovery_seconds": self.last_recovery_seconds,
+        }
+
+
+def _window_outcome(
+    result: PrecipitationForecast | RainRiskForecast | Exception,
+) -> str:
+    """Keep missing forecasts distinct from a measured dry window."""
+    if (
+        isinstance(result, Exception)
+        or result.coverage_status == CoverageStatus.TEMPORARILY_UNAVAILABLE
+    ):
+        return "unavailable"
+    if result.coverage_status == CoverageStatus.OUTSIDE_COVERAGE:
+        return "outside_coverage"
+    if result.is_stale:
+        return "stale"
+    if result.window_complete is False:
+        return "partial"
+    if result.window_complete is True and result.coverage_status == CoverageStatus.OK:
+        return "complete"
+    return "unknown"
+
+
 class RainRadarCoordinator(DataUpdateCoordinator[RainRadarData]):
     """Fetch and normalize data through a provider."""
 
@@ -71,6 +123,18 @@ class RainRadarCoordinator(DataUpdateCoordinator[RainRadarData]):
         self.location = location
         self.options = options
         self.last_error_type: str | None = None
+        self._updates = {
+            name: _UpdateStats() for name in ("precipitation", "rain_risk", "radar")
+        }
+
+    @property
+    def update_stats(self) -> dict:
+        """Return a detached snapshot without adding attributes to Recorder."""
+        return {name: stats.snapshot() for name, stats in self._updates.items()}
+
+    def _record_outage(self, now: datetime) -> None:
+        for stats in self._updates.values():
+            stats.record("unavailable", now)
 
     def update_runtime_options(
         self,
@@ -93,6 +157,7 @@ class RainRadarCoordinator(DataUpdateCoordinator[RainRadarData]):
         for result in (precipitation_result, rain_risk_result, radar_result):
             if isinstance(result, RainRadarApiAuthError):
                 self.last_error_type = type(result).__name__
+                self._record_outage(now)
                 raise ConfigEntryAuthFailed from result
         errors = [
             result
@@ -127,6 +192,7 @@ class RainRadarCoordinator(DataUpdateCoordinator[RainRadarData]):
             and not radar_frames.frames
         ):
             self.last_error_type = type(errors[0]).__name__
+            self._record_outage(now)
             raise UpdateFailed("Provider data temporarily unavailable") from None
 
         forecast_provider = getattr(self.provider, "forecast_provider", self.provider)
@@ -265,6 +331,14 @@ class RainRadarCoordinator(DataUpdateCoordinator[RainRadarData]):
             else getattr(forecast_provider, "last_error", None),
             last_success=forecast_last_success,
             last_error=self.last_error_type,
+        )
+        self._updates["precipitation"].record(
+            _window_outcome(precipitation_result), now
+        )
+        self._updates["rain_risk"].record(_window_outcome(rain_risk_result), now)
+        self._updates["radar"].record(
+            "unavailable" if radar_state == "temporarily_unavailable" else radar_state,
+            now,
         )
         return RainRadarData(
             location=self.location,
